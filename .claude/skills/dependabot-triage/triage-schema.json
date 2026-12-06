@@ -1,0 +1,29 @@
+{
+  "type": "object",
+  "required": ["alerts"],
+  "properties": {
+    "alerts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["number", "package", "usage", "evidence", "priority", "next_step"],
+        "properties": {
+          "number": { "type": "integer" },
+          "package": { "type": "string" },
+          "usage": { "enum": ["imported", "dev_only", "not_found", "unclear"] },
+          "evidence": {
+            "type": "array",
+            "description": "file:line locations (or `pnpm why` chains) that back the usage judgement",
+            "items": { "type": "string" }
+          },
+          "dependency_path": {
+            "type": "string",
+            "description": "direct, or the chain from `pnpm why`, e.g. webpack > terser-webpack-plugin > terser"
+          },
+          "priority": { "type": "integer", "minimum": 1, "maximum": 4 },
+          "next_step": { "type": "string" }
+        }
+      }
+    }
+  }
+}

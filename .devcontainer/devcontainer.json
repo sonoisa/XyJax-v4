@@ -5,6 +5,8 @@
 		"ghcr.io/devcontainers/features/node:1": {
 			"version": "24"
 		},
+		// GitHub CLI, used by the dependabot-triage skill to read Dependabot alerts
+		"ghcr.io/devcontainers/features/github-cli:1": {},
 		// LaTeX + Xy-pic, to compare XyJax output with the real Xy-pic (latex + dvisvgm)
 		"ghcr.io/devcontainers-extra/features/apt-packages:1": {
 			"packages": "texlive-latex-base,texlive-pictures,dvisvgm"
@@ -35,6 +37,8 @@
 		"TZ": "Asia/Tokyo"
 	},
 	"remoteEnv": {
-		"PATH": "/home/vscode/.local/bin:${containerEnv:PATH}"
+		"PATH": "/home/vscode/.local/bin:${containerEnv:PATH}",
+		// Fine-grained PAT (XyJax-v4 only, "Dependabot alerts: Read-only"), set on the host
+		"GH_TOKEN": "${localEnv:GH_TOKEN}"
 	}
 }

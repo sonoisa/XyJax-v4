@@ -3312,7 +3312,7 @@ LastCurve.Line = class LastCurve_Line extends LastCurve {
 		var intersections = line.tOfIntersections(holeFrame); // ts of the line from start to end.
 		intersections.push(0);
 		intersections.push(1);
-		intersections.sort();
+		intersections.sort(function (a, b) { return a - b; });
 		
 		var t0 = intersections[0];
 		for (var i = 1; i < intersections.length; i++) {
@@ -3396,7 +3396,7 @@ LastCurve.QuadBezier = class LastCurve_QuadBezier extends LastCurve {
 		var intersections = curve.tOfIntersections(holeFrame); // ts of the curve from p to c.
 		intersections.push(0);
 		intersections.push(1);
-		intersections.sort();
+		intersections.sort(function (a, b) { return a - b; });
 		
 		var t0 = intersections[0];
 		for (var i = 1; i < intersections.length; i++) {
@@ -3486,7 +3486,7 @@ LastCurve.CubicBezier = class LastCurve_CubicBezier extends LastCurve {
 		var intersections = curve.tOfIntersections(holeFrame); // ts of the curve from p to c.
 		intersections.push(0);
 		intersections.push(1);
-		intersections.sort();
+		intersections.sort(function (a, b) { return a - b; });
 		
 		var t0 = intersections[0];
 		for (var i = 1; i < intersections.length; i++) {
@@ -3574,7 +3574,7 @@ LastCurve.CubicBSpline = class LastCurve_CubicBSpline extends LastCurve {
 		var intersections = curve.tOfIntersections(holeFrame); // ts of the curve from p to c.
 		intersections.push(0);
 		intersections.push(1);
-		intersections.sort();
+		intersections.sort(function (a, b) { return a - b; });
 		
 		var t0 = intersections[0];
 		for (var i = 1; i < intersections.length; i++) {

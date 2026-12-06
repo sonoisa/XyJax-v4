@@ -1329,7 +1329,8 @@ augment(AST.ObjectBox.Dir, {
 			default:
 				var newdirObj = xypicGlobalContext.repositories.dirRepository.get(this.main);
 				if (newdirObj !== undefined) {
-					shape = newdirObj.toDropShape(context);
+					// toDropShape has already appended the shape to the context.
+					return newdirObj.toDropShape(context);
 				} else {
 					throw createXypicError("ExecutionError", "\\dir " + this.variant + "{" + this.main + "} not defined.");
 				}
@@ -3434,7 +3435,7 @@ augment(AST.Command.Xymatrix, {
 				xs.push(x);
 			});
 			l = maxL;
-			r = xs[xs.length - 1] + maxR;
+			r = xs[xs.length - 1] - xs[0] + maxR;
 		} else {
 			var prevCol = matrix.columns.head;
 			matrix.columns.tail.foreach(function (col) {
@@ -4156,8 +4157,8 @@ augment(AST.Command.Twocell.CompositeMap, {
 		);
 	},
 	getUpperLabelAngle: function (antiClockwiseAngle, s, e, midPoint, curvatureEm, ncos, nsin) {
-		var dx = e.x - midPoint.x + curvatureEm * ncos;
-		var dy = e.y - midPoint.y + curvatureEm * nsin;
+		var dx = e.x - midPoint.x - curvatureEm * ncos;
+		var dy = e.y - midPoint.y - curvatureEm * nsin;
 		var angle = Math.atan2(dy, dx);
 		var rot = (curvatureEm < 0? Math.PI : 0);
 		return angle + Math.PI / 2 + rot;

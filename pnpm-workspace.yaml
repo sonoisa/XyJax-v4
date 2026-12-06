@@ -1,3 +1,12 @@
 # Only install package versions that have been published for at least 7 days
 # (value in minutes: 7 * 24 * 60).
 minimumReleaseAge: 10080
+
+# Raise vulnerable transitive build-time dependencies to patched versions
+# (pnpm audit, 2026-12-06).
+overrides:
+  cross-spawn: ^7.1.1
+  terser: ^5.51.3
+  rimraf: ^6.1.4
+  glob: ^14.0.6
+  minimatch: ^11.0.8

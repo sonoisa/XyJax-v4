@@ -1,0 +1,1881 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XyJax 言語仕様</title>
+<style>
+:root {
+  --bg: #fbfbfa;
+  --fg: #1f2328;
+  --muted: #5f6670;
+  --line: #d9dcdf;
+  --panel: #f1f2f3;
+  --accent: #2a5db0;
+  --note-bg: #eef4fc;
+  --note-line: #9bb8e3;
+  --warn-bg: #fdf5e6;
+  --warn-line: #e2b867;
+  --code-bg: #f1f2f3;
+  --g-nt: #1d5fa8;
+  --g-t: #a3420f;
+  --g-op: #7a3fa0;
+  --g-ast: #2f7d32;
+  --g-lbl: #6b7280;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17191c;
+    --fg: #e4e6e8;
+    --muted: #a0a7b0;
+    --line: #353a40;
+    --panel: #20242a;
+    --accent: #7fa8ea;
+    --note-bg: #1c2636;
+    --note-line: #3f5f8f;
+    --warn-bg: #2c2518;
+    --warn-line: #8a6a2c;
+    --code-bg: #23272d;
+    --g-nt: #82b1f0;
+    --g-t: #f0a070;
+    --g-op: #c79be6;
+    --g-ast: #86c98a;
+    --g-lbl: #9aa1ab;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17191c;
+  --fg: #e4e6e8;
+  --muted: #a0a7b0;
+  --line: #353a40;
+  --panel: #20242a;
+  --accent: #7fa8ea;
+  --note-bg: #1c2636;
+  --note-line: #3f5f8f;
+  --warn-bg: #2c2518;
+  --warn-line: #8a6a2c;
+  --code-bg: #23272d;
+  --g-nt: #82b1f0;
+  --g-t: #f0a070;
+  --g-op: #c79be6;
+  --g-ast: #86c98a;
+  --g-lbl: #9aa1ab;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.75;
+}
+main { max-width: 900px; margin: 0 auto; padding: 40px 16px 80px; }
+h1 { font-size: 1.9rem; line-height: 1.3; margin: 0 0 8px; }
+h2 { font-size: 1.35rem; margin: 56px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+h3 { font-size: 1.1rem; margin: 32px 0 8px; }
+h2 code, h3 code { font-size: 1em; }
+p, ul, ol { margin: 0 0 14px; }
+li { margin: 4px 0; }
+a { color: var(--accent); }
+.lead { color: var(--muted); margin-bottom: 24px; }
+code, pre { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 0.88em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--code-bg); padding: 12px 14px; border-radius: 6px; overflow-x: auto; line-height: 1.6; margin: 0 0 16px; }
+pre code { background: none; padding: 0; }
+.table-wrap { overflow-x: auto; margin: 0 0 16px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
+th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+th { background: var(--panel); font-weight: 600; white-space: nowrap; }
+td.syn, td.ast { white-space: nowrap; }
+td.syn code, td.ast code { overflow-wrap: normal; }
+.note, .warn { padding: 10px 14px; border-left: 4px solid; border-radius: 4px; margin: 0 0 16px; }
+.note { background: var(--note-bg); border-color: var(--note-line); }
+.warn { background: var(--warn-bg); border-color: var(--warn-line); }
+.note > :last-child, .warn > :last-child { margin-bottom: 0; }
+nav.toc { background: var(--panel); border-radius: 6px; padding: 12px 18px; margin: 0 0 24px; }
+nav.toc ol { margin: 0; padding-left: 1.6em; columns: 2; column-gap: 32px; }
+@media (max-width: 640px) { nav.toc ol { columns: 1; } }
+.src { font-size: 0.85rem; color: var(--muted); margin: -8px 0 16px; }
+/* 文法の色分け（スクリプトで付ける） */
+.g .nt { color: var(--g-nt); }
+.g .t { color: var(--g-t); }
+.g .op { color: var(--g-op); font-weight: 600; }
+.g .ast { color: var(--g-ast); }
+.g .lbl { color: var(--g-lbl); font-style: italic; }
+.g .cm { color: var(--muted); }
+.todo, .g .todo { color: var(--muted); text-decoration: underline dotted; text-underline-offset: 3px; }
+/* 非終端記号のリンク（スクリプトで付ける） */
+.g a.ref { color: var(--g-nt); text-decoration: none; }
+.g a.ref:hover { text-decoration: underline; }
+a.ref-code { text-decoration: none; }
+a.ref-code code { color: var(--g-nt); }
+a.ref-code:hover code { text-decoration: underline; }
+.g .def { scroll-margin-top: 80px; border-radius: 3px; }
+.g .def:target { background: var(--note-bg); outline: 2px solid var(--note-line); outline-offset: 1px; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>XyJax 言語仕様</h1>
+<p class="lead">XyJax が受け付ける Xy-pic の言語の仕様です。1〜20 章は構文と、構文解析で作られる AST の対応を、拡張した EBNF で書いています。21〜25 章は、AST を評価して図形（Shape）を作り、SVG に描くまでの意味を書いています。この資料での正しさの基準は、XyJax 4.0.4 の実装です。構文は <code>src/input/XyParser.js</code> と <code>src/input/XyNodes.js</code>、意味は <code>src/output/</code> の <code>AugmentXyNodes.js</code>、<code>Shapes.js</code>、<code>Curves.js</code> などの動作に沿っています。</p>
+
+<nav class="toc">
+<ol>
+  <li><a href="#notation">記法</a></li>
+  <li><a href="#entry">入口</a></li>
+  <li><a href="#posdecor">位置と装飾</a></li>
+  <li><a href="#pos2">位置の操作</a></li>
+  <li><a href="#coord">座標</a></li>
+  <li><a href="#vector">ベクトルと角</a></li>
+  <li><a href="#place">曲線上の場所</a></li>
+  <li><a href="#object">オブジェクト</a></li>
+  <li><a href="#text">テキスト</a></li>
+  <li><a href="#dir">線・円・枠</a></li>
+  <li><a href="#curve">曲線</a></li>
+  <li><a href="#modifier">修飾子</a></li>
+  <li><a href="#direction">方向</a></li>
+  <li><a href="#command">命令</a></li>
+  <li><a href="#arrow">矢印の形</a></li>
+  <li><a href="#path">経路とラベル</a></li>
+  <li><a href="#xymatrix">行列</a></li>
+  <li><a href="#twocell">2-cell</a></li>
+  <li><a href="#import">取り込みと方向の定義</a></li>
+  <li><a href="#lex">字句</a></li>
+  <li><a href="#model">評価のモデル</a></li>
+  <li><a href="#objshape">オブジェクトから Shape へ</a></li>
+  <li><a href="#cmdshape">命令から Shape へ</a></li>
+  <li><a href="#shape">Shape</a></li>
+  <li><a href="#output">出力</a></li>
+  <li><a href="#issues">仕様上の注意点</a></li>
+</ol>
+</nav>
+
+<!-- ============================================================ -->
+<h2 id="notation">1. 記法</h2>
+<p>基本は EBNF です。XyJax のパーサーはパーサーコンビネーターで書かれていて、ふるまいは PEG（解析表現文法）に近いので、それを表すための記法を足しています。</p>
+
+<h3>文法の記法</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>記法</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>&lt;pos&gt; ::= …</code></td><td>規則の定義。山かっこで囲んだ名前は規則（非終端記号）。クリックすると定義に移動する。</td></tr>
+<tr><td class="syn"><code>&lt;path2&gt;(fc)</code></td><td>引数を取る規則。引数 <code>fc</code> は、規則の中の AST の式で使える。</td></tr>
+<tr><td class="syn"><code>'abc'</code>、<code>"'"</code></td><td>文字列そのもの。照合の前に、空白と <code>%</code> から行末までのコメントを読み飛ばす。引用符の中ではエスケープしない（<code>'\\'</code> はバックスラッシュ 2 文字）。</td></tr>
+<tr><td class="syn"><code>~'abc'</code></td><td>空白とコメントを<strong>読み飛ばさずに</strong>照合する。直前の記号との間に空白を入れられない。</td></tr>
+<tr><td class="syn"><code>/[0-9]+/</code>、<code>~/[0-9]+/</code></td><td>JavaScript の正規表現に合う文字列。<code>~</code> の意味は上と同じ。</td></tr>
+<tr><td class="syn"><code>A B</code></td><td>A の後に B が続く（連接）。</td></tr>
+<tr><td class="syn"><code>A | B</code></td><td><strong>順序付き選択</strong>。まず A を試し、失敗したときだけ B を試す。A が成功したら B は試さない。通常の EBNF の <code>|</code> と違い、<strong>書く順番に意味がある</strong>（PEG の <code>/</code> と同じ）。この文法の選択はすべて順序付きなので、この資料ではすべて <code>|</code> で書く。</td></tr>
+<tr><td class="syn"><code>X?</code>、<code>X*</code>、<code>X+</code></td><td>省略可能、0 回以上、1 回以上。できるだけ多く読む。後の部分が失敗しても、回数を減らしてやり直すことはない。</td></tr>
+<tr><td class="syn"><code>( … )</code></td><td>まとめ。</td></tr>
+<tr><td class="syn"><code>&amp;X</code>、<code>!X</code></td><td>先読み。X に合うか（<code>!</code> は合わないか）を確かめるだけで、文字は読み進めない。</td></tr>
+<tr><td class="syn"><code>ε</code></td><td>何も読まずに成功する。</td></tr>
+<tr><td class="syn"><code>name:X</code></td><td>X の解析結果に名前を付ける。名前は AST の式で使う。</td></tr>
+<tr><td class="syn"><code>/…&lt;name&gt;…/</code></td><td>正規表現の中の <code>&lt;name&gt;</code> は、規則 <code>&lt;name&gt;</code> の正規表現をその場所に埋め込んだもの（実装では同じ文字列が直接書かれている）。</td></tr>
+<tr><td class="syn"><code>-- …</code></td><td>コメント。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>AST の式の記法</h3>
+<p><code>⇒</code> の右側には、その選択肢が成功したときに作る値を書きます。<code>⇒</code> がない選択肢は、中の規則の結果をそのまま返します。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>記法</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>⇒ AST.Pos.Plus(coord)</code></td><td>AST のオブジェクトを作る。かっこの中はコンストラクタの引数で、位置で対応する。フィールド名は <code>XyNodes.js</code> のコンストラクタの引数名で、ラベル名と同じとは限らない（例：<code>StackPosition(n)</code> のフィールドは <code>number</code>）。</td></tr>
+<tr><td class="syn"><code>[]</code>、<code>[a, b]</code>、<code>[a, ...xs]</code></td><td>リスト（<code>fp/List</code>）。<code>...xs</code> はリスト <code>xs</code> の要素を並べたもの。<code>X*</code> や <code>X+</code> の結果もリストになる。</td></tr>
+<tr><td class="syn"><code>Some(x)</code>、<code>None</code></td><td>値があるかもしれないことを表す <code>Option</code>。<code>x?</code> に名前を付けると、結果は <code>Option</code> になる。</td></tr>
+<tr><td class="syn"><code>x ?? d</code></td><td><code>x</code> が省略されたら <code>d</code>。</td></tr>
+<tr><td class="syn"><code>‹TeX のコード›</code></td><td>TeX のコードから MathJax が作った MathML。中のラベル名（例：<code>‹\labelstyle t›</code> の <code>t</code>）は、解析した文字列で置き換える。</td></tr>
+<tr><td class="syn"><code>parseInt(n)</code>、<code>a.compound(b)</code>、<code>undefined</code></td><td>JavaScript の式。実装の式をそのまま書いている。</td></tr>
+<tr><td class="syn"><code>{ tail, stem, head }</code>、<code>o.modifiers</code></td><td>AST のクラスではない、ただのオブジェクトと、そのフィールドの参照。</td></tr>
+<tr><td class="syn"><code>( A ⇒ x | B ⇒ y )</code></td><td>まとめの中の選択肢にも <code>⇒</code> を書くことがある。その選択肢の値になる。</td></tr>
+<tr><td class="syn">日本語の文</td><td>式で書くと長くなる場合は、作る値を文で説明する（例：「rc が R なら …」）。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="note">
+<p><strong>順序付き選択で注意すること</strong>：前の選択肢が後の選択肢の先頭部分に合ってしまうと、後の選択肢は試されません。そのため、たとえば <code>'::'</code> は <code>':'</code> より前に、<code>'**'</code> は <code>'*'</code> より前に書かれています。規則を追加するときは、置く位置に気をつけてください。逆に、前の選択肢が途中で失敗した場合は、読んだ分を戻して次の選択肢を試します。</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="entry">2. 入口：TeX のコマンドと開始規則</h2>
+<p>MathJax の TeX 入力が XyJax のコマンドを見つけると、コマンド名の<strong>直後</strong>から、表の開始規則で解析を始めます。コマンド名そのものは MathJax が読むので、開始規則には含まれません。解析が終わると、読み終えた位置から MathJax が解析を続けます。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>TeX での書き方</th><th>開始規則</th><th>作られる MathML ノード</th></tr></thead>
+<tbody>
+<tr><td><code>\begin{xy} … \end{xy}</code></td><td><code>&lt;xy&gt;</code></td><td><code>AST.xypic</code></td></tr>
+<tr><td><code>\xybox{ … }</code></td><td><code>&lt;xybox&gt;</code></td><td><code>AST.xypic</code></td></tr>
+<tr><td><code>\xymatrix{ … }</code></td><td><code>&lt;xymatrixbox&gt;</code></td><td><code>AST.xypic</code></td></tr>
+<tr><td><code>\newdir{ … }{ … }</code></td><td><code>&lt;newdir&gt;</code></td><td><code>AST.xypic.newdir</code></td></tr>
+<tr><td><code>\includegraphics[ … ]{ … }</code></td><td><code>&lt;includegraphics&gt;</code></td><td><code>AST.xypic.includegraphics</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>開始規則が返す AST は、MathML ノードの属性 <code>data-cmd-id</code> から参照されます（<a href="architecture.ja.html#flow">XyJax のしくみ 4 章</a>）。<code>&lt;newdir&gt;</code> と <code>&lt;includegraphics&gt;</code> は <a href="#import">19 章</a>で説明します。</p>
+<script type="text/x-grammar">
+<xy>          ::= <pos-decor>
+
+<xybox>       ::= '{' <pos-decor> '}'
+
+<xymatrixbox> ::= m:<xymatrix>
+                    ⇒ AST.PosDecor(AST.Pos.Coord(AST.Coord.C(), []), AST.Decor([m]))
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>xy</code>、<code>xybox</code>、<code>xymatrixbox</code></p>
+<p><code>\xymatrix</code> の AST は、<code>\begin{xy} \xymatrix{…} \end{xy}</code> と書いた場合と同じ形になります。つまり「現在位置 <code>c</code> に対して、行列を描く命令を 1 つ実行する」という <code>&lt;pos-decor&gt;</code> です。</p>
+
+<!-- ============================================================ -->
+<h2 id="posdecor">3. 位置と装飾</h2>
+<p>Xy-pic のコードの骨格は「位置 <code>&lt;pos&gt;</code> の後に、装飾 <code>&lt;decor&gt;</code> が続く」形です。位置は、座標を 1 つ決めてから、それに操作 <code>&lt;pos2&gt;</code> を順に施したものです。装飾は、<code>\ar</code> などの命令の並びです。</p>
+<script type="text/x-grammar">
+<pos-decor>   ::= pos:<pos> decor:<decor>
+                    ⇒ AST.PosDecor(pos, decor)
+
+<pos>         ::= coord:<coord> pos2s:<pos2>*
+                    ⇒ AST.Pos.Coord(coord, pos2s)
+
+<nonempty-pos> ::= coord:<nonempty-coord> pos2s:<pos2>*
+                    ⇒ AST.Pos.Coord(coord, pos2s)
+                 | coord:<coord> pos2s:<pos2>+
+                    ⇒ AST.Pos.Coord(coord, pos2s)
+
+<decor>       ::= commands:<command>*
+                    ⇒ AST.Decor(commands)
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>posDecor</code>、<code>pos</code>、<code>nonemptyPos</code>、<code>decor</code></p>
+<ul>
+  <li><code>&lt;coord&gt;</code> は空でもよい（そのときは現在位置 <code>c</code>）ので、<code>&lt;pos&gt;</code> と <code>&lt;pos-decor&gt;</code> は空の文字列にも合います。</li>
+  <li><code>&lt;nonempty-pos&gt;</code> は、少なくとも 1 文字を読む <code>&lt;pos&gt;</code> です。<code>\ar</code> の経路など、空の位置を許さない場所で使います。</li>
+</ul>
+
+<h3>例</h3>
+<p>座標 (0,0) に A を置き、(10,0) に B を置いて、2 つを線で結ぶ例です。</p>
+<pre><code>\begin{xy} (0,0)*{A}; (10,0)*{B} **\dir{-} \end{xy}</code></pre>
+<script type="text/x-grammar">
+AST.PosDecor(
+  pos: AST.Pos.Coord(
+    coord: AST.Coord.Vector(AST.Vector.InCurBase(0, 0)),             -- (0,0)
+    pos2s: [
+      AST.Pos.DropObject(AST.Object([], AST.ObjectBox.Text(‹A›))),     -- *{A}
+      AST.Pos.SwapPAndC(AST.Coord.Vector(AST.Vector.InCurBase(10, 0))),  -- ;(10,0)
+      AST.Pos.DropObject(AST.Object([], AST.ObjectBox.Text(‹B›))),     -- *{B}
+      AST.Pos.ConnectObject(AST.Object([], AST.ObjectBox.Dir("", "-")))  -- **\dir{-}
+    ]
+  ),
+  decor: AST.Decor([])
+)
+</script>
+<p>この AST は、実装のパーサーで上の入力を解析した結果です（<code>‹A›</code> の中身は、実際には <code>\hbox{$\objectstyle{A}$}</code> から作った MathML）。</p>
+
+<!-- ============================================================ -->
+<h2 id="pos2">4. 位置の操作：<code>&lt;pos2&gt;</code></h2>
+<p>位置の計算では、2 つの位置を状態として持ちます。現在位置 <code>c</code> と、1 つ前の位置 <code>p</code> です。どちらも点ではなく、基準点と上下左右の広がりを持つ枠（<code>Frame</code>）です。<code>&lt;pos2&gt;</code> は、この状態を書き換える操作です。</p>
+<script type="text/x-grammar">
+<pos2> ::= '+'  coord:<coord>   ⇒ AST.Pos.Plus(coord)
+         | '-'  coord:<coord>   ⇒ AST.Pos.Minus(coord)
+         | '!'  coord:<coord>   ⇒ AST.Pos.Skew(coord)
+         | '.'  coord:<coord>   ⇒ AST.Pos.Cover(coord)
+         | ','  coord:<coord>   ⇒ AST.Pos.Then(coord)
+         | ';'  coord:<coord>   ⇒ AST.Pos.SwapPAndC(coord)
+         | '::' coord:<coord>   ⇒ AST.Pos.SetYBase(coord)
+         | ':'  coord:<coord>   ⇒ AST.Pos.SetBase(coord)
+         | '**' object:<object> ⇒ AST.Pos.ConnectObject(object)
+         | '*'  object:<object> ⇒ AST.Pos.DropObject(object)
+         | '?'  place:<place>   ⇒ AST.Pos.Place(place)
+         | '@+' coord:<coord>   ⇒ AST.Pos.PushCoord(coord)
+         | '@-' coord:<coord>   ⇒ AST.Pos.EvalCoordThenPop(coord)
+         | '@=' coord:<coord>   ⇒ AST.Pos.LoadStack(coord)
+         | '@@' coord:<coord>   ⇒ AST.Pos.DoCoord(coord)
+         | '@i'                 ⇒ AST.Pos.InitStack()
+         | '@('                 ⇒ AST.Pos.EnterFrame()
+         | '@)'                 ⇒ AST.Pos.LeaveFrame()
+         | '=:' '"' id:<id> ~'"'
+                                ⇒ AST.Pos.SaveBase(id)
+         | '=@' '"' id:<id> ~'"'
+                                ⇒ AST.Pos.SaveStack(id)
+         | '='  '"' id:<id> ~'"'
+                                ⇒ AST.Pos.SavePos(id)
+         | '='  macro:<nonempty-coord> '"' id:<id> ~'"'
+                                ⇒ AST.Pos.SaveMacro(macro, id)
+         | <xyimport>
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>pos2</code></p>
+
+<p>各操作の意味です。「coord」は、その操作に続く座標を評価した結果の枠です。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>構文</th><th>AST</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>+ coord</code></td><td class="ast"><code>Pos.Plus</code></td><td><code>c</code> を、基準点が「<code>c</code> + coord」の位置にある coord の枠にする。足すのは coord の位置（絶対座標）なので、<code>(x,y)</code> や <code>a(…)</code> のように今の原点を含むベクトル（<a href="#vector">6 章</a>）では、原点が (0,0) でなければ原点の分も加わる。</td></tr>
+<tr><td class="syn"><code>- coord</code></td><td class="ast"><code>Pos.Minus</code></td><td><code>+</code> の逆向き。基準点は「<code>c</code> − coord」。</td></tr>
+<tr><td class="syn"><code>! coord</code></td><td class="ast"><code>Pos.Skew</code></td><td><code>c</code> の基準点だけを coord の分ずらす。広がりは、元の <code>c</code> を覆うように広げる。</td></tr>
+<tr><td class="syn"><code>. coord</code></td><td class="ast"><code>Pos.Cover</code></td><td><code>c</code> の基準点はそのままで、広がりを coord の枠も覆うように広げる。</td></tr>
+<tr><td class="syn"><code>, coord</code></td><td class="ast"><code>Pos.Then</code></td><td><code>c</code> を coord にする。<code>p</code> は変えない（<code>@=</code> の評価中は、元の <code>c</code> を記録する）。</td></tr>
+<tr><td class="syn"><code>; coord</code></td><td class="ast"><code>Pos.SwapPAndC</code></td><td><code>p</code> と <code>c</code> を入れ替えてから、<code>c</code> を coord にする。結果として <code>p</code> は元の <code>c</code> になる。</td></tr>
+<tr><td class="syn"><code>: coord</code></td><td class="ast"><code>Pos.SetBase</code></td><td>座標系を変える。原点を <code>p</code>、x 方向の単位を「<code>c</code> − <code>p</code>」、y 方向の単位をそれを 90° 回したものにする。その後 <code>c</code> を coord にする。</td></tr>
+<tr><td class="syn"><code>:: coord</code></td><td class="ast"><code>Pos.SetYBase</code></td><td>y 方向の単位だけを「<code>c</code> − 原点」にする。その後 <code>c</code> を coord にする。</td></tr>
+<tr><td class="syn"><code>** object</code></td><td class="ast"><code>Pos.ConnectObject</code></td><td><code>p</code> と <code>c</code> の間を object で結ぶ。</td></tr>
+<tr><td class="syn"><code>* object</code></td><td class="ast"><code>Pos.DropObject</code></td><td><code>c</code> に object を置く。<code>c</code> の広がりは object の大きさになる。</td></tr>
+<tr><td class="syn"><code>? place</code></td><td class="ast"><code>Pos.Place</code></td><td>直前に引いた曲線の上の、place で指定した点を <code>c</code> にする。その点での曲線の向きも記録する。</td></tr>
+<tr><td class="syn"><code>@+ coord</code></td><td class="ast"><code>Pos.PushCoord</code></td><td>coord をスタックに積む。</td></tr>
+<tr><td class="syn"><code>@- coord</code></td><td class="ast"><code>Pos.EvalCoordThenPop</code></td><td><code>c</code> を coord にしてから、スタックの先頭を取り除く。</td></tr>
+<tr><td class="syn"><code>@= coord</code></td><td class="ast"><code>Pos.LoadStack</code></td><td>coord を評価し、その途中で <code>,</code> が記録した位置の並びでスタックを置き換える。最後に <code>c</code> も積む。</td></tr>
+<tr><td class="syn"><code>@@ coord</code></td><td class="ast"><code>Pos.DoCoord</code></td><td>スタックの各位置について、古い順に、それを <code>c</code> にして coord を評価する。</td></tr>
+<tr><td class="syn"><code>@i</code></td><td class="ast"><code>Pos.InitStack</code></td><td>スタックを空にする。</td></tr>
+<tr><td class="syn"><code>@(</code>、<code>@)</code></td><td class="ast"><code>Pos.EnterFrame</code><br><code>Pos.LeaveFrame</code></td><td>今のスタックを退避して新しい空のスタックにする。<code>@)</code> で退避したスタックに戻す。</td></tr>
+<tr><td class="syn"><code>="id"</code></td><td class="ast"><code>Pos.SavePos</code></td><td>今の <code>c</code> を名前 id で保存する。</td></tr>
+<tr><td class="syn"><code>=coord"id"</code></td><td class="ast"><code>Pos.SaveMacro</code></td><td>座標 coord を、評価せずに名前 id で保存する。<code>"id"</code> で参照するたびに、その時点の状態で coord を評価する。</td></tr>
+<tr><td class="syn"><code>=:"id"</code></td><td class="ast"><code>Pos.SaveBase</code></td><td>今の座標系（原点と x、y 方向の単位）を名前 id で保存する。</td></tr>
+<tr><td class="syn"><code>=@"id"</code></td><td class="ast"><code>Pos.SaveStack</code></td><td>今のスタックを名前 id で保存する。</td></tr>
+<tr><td class="syn"><code>\xyimport…</code></td><td class="ast"><code>Pos.Xyimport.*</code></td><td>画像や TeX のコードを、座標系を決めて取り込む（<a href="#import">19 章</a>）。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="note">
+<p><strong>選択肢の順番</strong>：<code>'::'</code> は <code>':'</code> より、<code>'**'</code> は <code>'*'</code> より、<code>'=:'</code> と <code>'=@'</code> は <code>'='</code> より前にあります。<code>'=' '"'</code> も <code>'=' &lt;nonempty-coord&gt;</code> より前にあります。この順番を変えると、長いほうの記号が解析できなくなります。たとえば <code>':'</code> を先にすると、<code>c::p</code> は <code>:</code>（空の座標）と <code>:p</code> の 2 つの操作として解析されてしまいます。</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="coord">5. 座標：<code>&lt;coord&gt;</code></h2>
+<script type="text/x-grammar">
+<coord> ::= <nonempty-coord>
+          | ε
+              ⇒ AST.Coord.C()
+
+<nonempty-coord> ::=
+            'c'
+              ⇒ AST.Coord.C()
+          | 'p'
+              ⇒ AST.Coord.P()
+          | 'x'
+              ⇒ AST.Coord.X()
+          | 'y'
+              ⇒ AST.Coord.Y()
+          | vector:<vector>
+              ⇒ AST.Coord.Vector(vector)
+          | '"' id:<id> ~'"'
+              ⇒ AST.Coord.Id(id)
+          | '{' posDecor:<pos-decor> '}'
+              ⇒ AST.Coord.Group(posDecor)
+          | 's' n:/[0-9]/
+              ⇒ AST.Coord.StackPosition(parseInt(n))
+          | 's' '{' n:<nonnegative-number> '}'
+              ⇒ AST.Coord.StackPosition(n)
+          | '[' prefix:<prefix> dr:<number> ',' dc:<number> ']'
+              ⇒ AST.Coord.DeltaRowColumn(prefix, dr, dc)
+          | '[' prefix:<prefix> hops:<hop>* ']'
+              ⇒ AST.Coord.Hops(prefix, hops)
+          | '[' prefix:<prefix> hops:<hop>+ place:<place> ']'
+              ⇒ AST.Coord.HopsWithPlace(prefix, hops, AST.Pos.Place(place))
+
+<prefix> ::= '"' id:<id> ~'"'
+              ⇒ id
+          | ε
+              ⇒ ""
+
+<hop> ::= ~/[lrud]/
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>coord</code>、<code>nonemptyCoord</code>（<code>&lt;prefix&gt;</code> と <code>&lt;hop&gt;</code> は、この資料で名前を付けた部分規則）</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>構文</th><th>AST</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>c</code>、<code>p</code>、空</td><td class="ast"><code>Coord.C</code>、<code>Coord.P</code></td><td>現在位置 <code>c</code>、1 つ前の位置 <code>p</code>。座標を省略すると <code>c</code>。</td></tr>
+<tr><td class="syn"><code>x</code>、<code>y</code></td><td class="ast"><code>Coord.X</code>、<code>Coord.Y</code></td><td><code>p</code> と <code>c</code> を通る直線が、x 軸（y 軸）と交わる点。</td></tr>
+<tr><td class="syn"><code>(1,2)</code> など</td><td class="ast"><code>Coord.Vector</code></td><td>ベクトルが指す点（<a href="#vector">6 章</a>）。</td></tr>
+<tr><td class="syn"><code>"id"</code></td><td class="ast"><code>Coord.Id</code></td><td>名前 id で保存したものを使う。保存したものの種類で動作が変わる。<code>="id"</code> の位置ならその位置、<code>=coord"id"</code> の座標なら coord を評価した位置、<code>=:"id"</code> の座標系なら座標系を元に戻して <code>c</code> は変えない、<code>=@"id"</code> のスタックならスタックの先頭の位置（他の位置は <code>@=</code> のために記録する）。</td></tr>
+<tr><td class="syn"><code>{ … }</code></td><td class="ast"><code>Coord.Group</code></td><td>中の <code>&lt;pos-decor&gt;</code> を実行し、最後の <code>c</code> を結果にする。<code>p</code> と座標系は実行前に戻す。</td></tr>
+<tr><td class="syn"><code>s0</code>、<code>s{12}</code></td><td class="ast"><code>Coord.StackPosition</code></td><td>スタックの先頭から n 番目の位置。<code>s0</code> は最後に積んだ位置。</td></tr>
+<tr><td class="syn"><code>[1,2]</code>、<code>["m"1,2]</code></td><td class="ast"><code>Coord.DeltaRowColumn</code></td><td><code>\xymatrix</code> の中で、今の要素から行を dr、列を dc だけ進めた要素。prefix は行列の名前。</td></tr>
+<tr><td class="syn"><code>[rr]</code>、<code>[]</code></td><td class="ast"><code>Coord.Hops</code></td><td><code>\xymatrix</code> の中で、今の要素から右・左・上・下（<code>r</code>、<code>l</code>、<code>u</code>、<code>d</code>）へ順にたどった要素。prefix で行列の名前を指定できる（<code>["m"rr]</code>）。</td></tr>
+<tr><td class="syn"><code>[r&lt;]</code>、<code>[ur(.5)]</code></td><td class="ast"><code>Coord.HopsWithPlace</code></td><td><code>Coord.Hops</code> と同じようにたどった要素と、今の要素を直線で結んだとみなし、その直線の上の place の点（<a href="#place">7 章</a>）。直線の両端は、2 つの要素の枠の縁で切る。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="note">
+<p><strong>空白に注意</strong>：<code>&lt;hop&gt;</code> は空白を読み飛ばしません。そのため <code>[rr]</code> は 2 歩たどる座標になりますが、<code>[ rr]</code> は <code>&lt;nonempty-coord&gt;</code> のどの選択肢にも合いません。<code>&lt;coord&gt;</code> としては空の座標（<code>c</code>）として成功し、<code>[</code> 以降は読まれずに残ります。<code>&lt;id&gt;</code> も同様で、<code>" a"</code> の名前は先頭の空白を含んだ <code>␣a</code> です。</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="vector">6. ベクトルと角：<code>&lt;vector&gt;</code>、<code>&lt;corner&gt;</code></h2>
+<script type="text/x-grammar">
+<vector> ::= '(' x:<factor> ',' y:<factor> ')'
+              ⇒ AST.Vector.InCurBase(x, y)
+           | '<' x:<dimen> ',' y:<dimen> '>'
+              ⇒ AST.Vector.Abs(x, y)
+           | '<' d:<dimen> '>'
+              ⇒ AST.Vector.Abs(d, d)
+           | 'a' '(' degree:<number> ')'
+              ⇒ AST.Vector.Angle(degree)
+           | '/' dir:<direction> dimen:<loose-dimen> '/'
+              ⇒ AST.Vector.Dir(dir, dimen)
+           | '0'
+              ⇒ AST.Vector.Abs("0mm", "0mm")
+           | corner:<corner> ( '(' f:<factor> ')' )?
+              ⇒ AST.Vector.Corner(corner, f ?? 1)
+
+<corner> ::= /CL|LC/  ⇒ AST.Corner.CL()
+           | /CR|RC/  ⇒ AST.Corner.CR()
+           | /CD|DC/  ⇒ AST.Corner.CD()
+           | /CU|UC/  ⇒ AST.Corner.CU()
+           | /LD|DL/  ⇒ AST.Corner.LD()
+           | /RD|DR/  ⇒ AST.Corner.RD()
+           | /LU|UL/  ⇒ AST.Corner.LU()
+           | /RU|UR/  ⇒ AST.Corner.RU()
+           | 'L'      ⇒ AST.Corner.L()
+           | 'R'      ⇒ AST.Corner.R()
+           | 'D'      ⇒ AST.Corner.D()
+           | 'U'      ⇒ AST.Corner.U()
+           | 'E'      ⇒ AST.Corner.NearestEdgePoint()
+           | 'P'      ⇒ AST.Corner.PropEdgePoint()
+           | 'A'      ⇒ AST.Corner.Axis()
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>vector</code>、<code>corner</code></p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>構文</th><th>AST</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>(x,y)</code></td><td class="ast"><code>Vector.InCurBase</code></td><td>今の座標系（原点と x、y 方向の単位）で表した点。値は原点を含む。</td></tr>
+<tr><td class="syn"><code>&lt;2pt,3pt&gt;</code>、<code>&lt;2pt&gt;</code></td><td class="ast"><code>Vector.Abs</code></td><td>長さで直接指定したベクトル。1 つだけ書くと x と y が同じ値になる。原点は含まない。</td></tr>
+<tr><td class="syn"><code>a(45)</code></td><td class="ast"><code>Vector.Angle</code></td><td>今の座標系で、角度 degree（度）の向きの単位ベクトル。<code>(x,y)</code> と同じ計算をするので、値は原点を含む。</td></tr>
+<tr><td class="syn"><code>/r 2pc/</code></td><td class="ast"><code>Vector.Dir</code></td><td>方向 dir に、長さ dimen のベクトル。</td></tr>
+<tr><td class="syn"><code>0</code></td><td class="ast"><code>Vector.Abs</code></td><td>零ベクトル。</td></tr>
+<tr><td class="syn"><code>L</code>、<code>CL</code>、<code>LD</code> など</td><td class="ast"><code>Vector.Corner</code></td><td><code>c</code> の基準点から、<code>c</code> の枠の辺や角へのベクトル。後ろの <code>(f)</code> で f 倍する。原点は含まない（<code>/…/</code> も同じ）。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="table-wrap">
+<table>
+<thead><tr><th>角</th><th>意味（<code>c</code> の基準点からのベクトル）</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>L</code>、<code>R</code>、<code>D</code>、<code>U</code></td><td>左端、右端、下端、上端（基準点と同じ高さ・同じ横位置）。</td></tr>
+<tr><td class="syn"><code>CL</code>、<code>CR</code>、<code>CD</code>、<code>CU</code></td><td>左・右・下・上の辺の中央。</td></tr>
+<tr><td class="syn"><code>LD</code>、<code>RD</code>、<code>LU</code>、<code>RU</code></td><td>左下、右下、左上、右上の角。</td></tr>
+<tr><td class="syn"><code>E</code></td><td><code>p</code> へ向かう直線が <code>c</code> の枠と交わる点。</td></tr>
+<tr><td class="syn"><code>P</code></td><td><code>c</code> の枠の上の点を、<code>p</code> の方向の角度に比例させて求める。XyJax では、<code>p</code> と<strong>反対側</strong>の辺の点になる（<a href="#issues">26 章</a>の 1）。</td></tr>
+<tr><td class="syn"><code>A</code></td><td>数式の軸の高さだけ上の点。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="note">
+<p><code>&lt;corner&gt;</code> の 2 文字の選択肢（<code>CL</code> など）は、1 文字の選択肢より前にあります。逆にすると、<code>CL</code> の <code>C</code> の後で <code>L</code> が残ってしまいます。</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="place">7. 曲線上の場所：<code>&lt;place&gt;</code>、<code>&lt;slide&gt;</code></h2>
+<p><code>&lt;place&gt;</code> は、直前に引いた曲線（<code>p</code> から <code>c</code> への接続）の上の 1 点を指定します。<code>?</code> 操作（4 章）やラベル（16 章）で使います。</p>
+<script type="text/x-grammar">
+<place> ::= '<' pl:<place>
+              ⇒ AST.Place(1, 0, undefined, undefined).compound(pl)
+          | '>' pl:<place>
+              ⇒ AST.Place(0, 1, undefined, undefined).compound(pl)
+          | '(' f:<factor> ')' pl:<place>
+              ⇒ AST.Place(0, 0, AST.Place.Factor(f), undefined).compound(pl)
+          | '!' '{' pos:<pos> '}' slide:<slide>
+              ⇒ AST.Place(0, 0, AST.Place.Intercept(pos), slide)
+          | slide:<slide>
+              ⇒ AST.Place(0, 0, undefined, slide)
+
+<slide> ::= '/' d:<dimen> '/'
+              ⇒ AST.Slide(Some(d))
+          | ε
+              ⇒ AST.Slide(None)
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>place</code>、<code>slide</code></p>
+<p><code>AST.Place</code> のフィールドは <code>(shaveP, shaveC, factor, slide)</code> です。<code>a.compound(b)</code> は 2 つを合わせたもので、<code>shaveP</code> と <code>shaveC</code> は足し合わせ、<code>factor</code> は <code>b</code> のものがあればそれを、なければ <code>a</code> のものを使い、<code>slide</code> は <code>b</code> のものを使います。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>構文</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td class="syn">（何もなし）</td><td>位置を測る範囲は、<code>p</code> の基準点から <code>c</code> の基準点まで。位置は範囲の中点（0.5）。</td></tr>
+<tr><td class="syn"><code>&lt;</code></td><td>範囲の始まりを、<code>p</code> の基準点から <code>p</code> の枠の縁（曲線と枠の交点）に変える。描く曲線は変わらない。位置の既定値は範囲の始まり（0）。</td></tr>
+<tr><td class="syn"><code>&gt;</code></td><td>範囲の終わりを、<code>c</code> の枠の縁に変える。位置の既定値は範囲の終わり（1）。<code>&lt;</code> と <code>&gt;</code> の両方があるときは中点（0.5）。</td></tr>
+<tr><td class="syn"><code>&lt;&lt;</code>、<code>&gt;&gt;</code></td><td>2 つ目以降の <code>&lt;</code>（<code>&gt;</code>）は、位置を <code>jot</code> ずつ終わり側（始まり側）へずらす。</td></tr>
+<tr><td class="syn"><code>(f)</code></td><td>位置を、範囲の始まりを 0、終わりを 1 とした割合 f で指定する。</td></tr>
+<tr><td class="syn"><code>!{pos}</code></td><td>pos を実行し、直前の曲線と交わる点を位置にする。交わる相手は、pos が曲線を描けばその曲線、描かなければ pos の結果の <code>p</code> と <code>c</code> を結ぶ直線。pos の中で描いたものも出力される。範囲の切り詰めはしない。</td></tr>
+<tr><td class="syn"><code>/2pt/</code></td><td>求めた位置から、曲線に沿って長さ d だけ進める（スライド）。</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="object">8. オブジェクト：<code>&lt;object&gt;</code>、<code>&lt;objectbox&gt;</code></h2>
+<p>オブジェクトは、修飾子 <code>&lt;modifier&gt;</code>（12 章）を 0 個以上付けたオブジェクトボックスです。オブジェクトボックスが、置いたり結んだりする「もの」の本体です。</p>
+<script type="text/x-grammar">
+<object> ::= modifiers:<modifier>* object:<objectbox>
+              ⇒ AST.Object(modifiers, object)
+
+<objectbox> ::= <math-text>
+              | '@' <dir>
+              | '\dir' <dir>
+              | '\cir' radius:<cir-radius> '{' cir:<cir> '}'
+                  ⇒ AST.ObjectBox.Cir(radius, cir)
+              | '\frm' radius:<frame-radius> '{' main:<frame-main> '}'
+                  ⇒ AST.ObjectBox.Frame(radius, main)
+              | '\object' object:<object>
+                  ⇒ AST.ObjectBox.WrapUpObject(object)
+              | '\composite' '{' objects:<composite-object> '}'
+                  ⇒ AST.ObjectBox.CompositeObject(objects)
+              | '\xybox' '{' posDecor:<pos-decor> '}'
+                  ⇒ AST.ObjectBox.Xybox(posDecor)
+              | '\xymatrix' xymatrix:<xymatrix>
+                  ⇒ AST.ObjectBox.Xymatrix(xymatrix)
+              | <txt>
+              | <curve>
+              | <tex-box>
+
+<composite-object> ::= first:<object> ( '*' rest:<object> )*
+                  ⇒ [first, ...rest]
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>object</code>、<code>objectbox</code>、<code>compositeObject</code></p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>構文</th><th>AST</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>{A}</code></td><td class="ast"><code>ObjectBox.Text</code></td><td>数式（<a href="#text">9 章</a>）。</td></tr>
+<tr><td class="syn"><code>@{-}</code>、<code>\dir{-}</code></td><td class="ast"><code>ObjectBox.Dir</code></td><td>線や矢じりなどの「方向を持つ」部品（<a href="#dir">10 章</a>）。</td></tr>
+<tr><td class="syn"><code>\cir&lt;r&gt;{…}</code></td><td class="ast"><code>ObjectBox.Cir</code></td><td>円または円弧。</td></tr>
+<tr><td class="syn"><code>\frm&lt;r&gt;{…}</code></td><td class="ast"><code>ObjectBox.Frame</code></td><td><code>c</code> の枠に合わせた枠（四角、楕円、かっこなど）。</td></tr>
+<tr><td class="syn"><code>\object …</code></td><td class="ast"><code>ObjectBox.WrapUpObject</code></td><td>修飾子付きのオブジェクトを、1 つのオブジェクトボックスとして包む。包んだ後の基準点を元の基準点とみなす。</td></tr>
+<tr><td class="syn"><code>\composite{o * o …}</code></td><td class="ast"><code>ObjectBox.CompositeObject</code></td><td>複数のオブジェクトを同じ位置に重ね、全体を覆う枠を持つ 1 つのオブジェクトにする。</td></tr>
+<tr><td class="syn"><code>\xybox{…}</code></td><td class="ast"><code>ObjectBox.Xybox</code></td><td>独立した図を 1 つのオブジェクトとして置く。中の座標系は外とは別。</td></tr>
+<tr><td class="syn"><code>\xymatrix…</code></td><td class="ast"><code>ObjectBox.Xymatrix</code></td><td>行列（<a href="#xymatrix">17 章</a>）を 1 つのオブジェクトとして置く。</td></tr>
+<tr><td class="syn"><code>\txt{…}</code></td><td class="ast"><code>ObjectBox.Txt</code></td><td>文章（複数行も可）。</td></tr>
+<tr><td class="syn"><code>\crv{…}</code></td><td class="ast"><code>ObjectBox.Curve</code></td><td>曲線（<a href="#curve">11 章</a>）。<code>**</code> で結ぶときだけ描き、<code>*</code> で置いても何も描かない。</td></tr>
+<tr><td class="syn"><code>\mathrm{A}</code> など</td><td class="ast"><code>ObjectBox.Text</code></td><td>引数を 1 つ取る TeX のコマンドを、そのまま数式として置く（<a href="#text">9 章</a>の <code>&lt;tex-box&gt;</code>）。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="note">
+<p><code>&lt;txt&gt;</code> は <code>&lt;tex-box&gt;</code> より前にあります。<code>&lt;tex-box&gt;</code> の正規表現は <code>\txt</code> にも合うので、順番を逆にすると <code>\txt</code> がただの TeX のコマンドとして扱われます。</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="text">9. テキスト：<code>&lt;math-text&gt;</code>、<code>&lt;txt&gt;</code>、<code>&lt;tex-box&gt;</code>、<code>&lt;text&gt;</code></h2>
+<p>図の中の数式や文章は、波括弧の中身を文字列として読み、それを TeX のコードとして MathJax に渡して MathML にします。</p>
+<script type="text/x-grammar">
+<math-text> ::= '{' text:<text> ~'}'
+              ⇒ AST.ObjectBox.Text(‹\hbox{$\objectstyle{text}$}›)
+
+<txt> ::= '\txt' width:<txt-width> style:~/(\\[a-zA-Z@][a-zA-Z0-9@]+)?/ '{' text:<text> '}'
+              ⇒ AST.ObjectBox.Txt(width, AST.ObjectBox.Text(‹txt(style, text)›))
+
+<txt-width> ::= '<' d:<dimen> '>'
+              ⇒ AST.ObjectBox.Txt.Width.Vector(AST.Vector.Abs(d, d))
+            | ε
+              ⇒ AST.ObjectBox.Txt.Width.Default()
+
+<tex-box> ::= cs:/\\(?!(<decor-command-name>|relax)(?![a-zA-Z]))[a-zA-Z@][a-zA-Z0-9@]+/ '{' text:<text> '}'
+              ⇒ AST.ObjectBox.Text(‹cs{text}›)
+
+<text> ::= ~/[^{}\\%]*/
+           ( ( ~/\\\{|\\\}|\\%|\\/
+             | ~'{' <text> ~'}'
+             | ~/%[^\r\n]*(\r\n|\r|\n)?/
+             )
+             ~/[^{}\\%]*/
+           )*
+              -- 結果は読んだ文字列そのもの（コメントは空白 1 つに置き換える）
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>mathText</code>、<code>txt</code>、<code>txtWidth</code>、<code>objectbox</code> の最後の選択肢（この資料では <code>&lt;tex-box&gt;</code> と呼ぶ）、<code>text</code></p>
+<ul>
+  <li><code>&lt;text&gt;</code> は、波括弧の対応がとれた文字列を読みます。<code>\{</code>、<code>\}</code>、<code>\%</code> はエスケープとして読みます。中身は解釈せず、そのまま文字列にします。</li>
+  <li><code>‹txt(style, text)›</code> は、次の TeX のコードから作った MathML です。text が <code>\\</code> を含まなければ <code>style{\hbox{text}}</code>。含めば、<code>\\</code> で区切った各行の前後の空白を取り、各行を <code>style{\hbox{行}}</code> にして、中央揃えの <code>array</code> で縦に並べます。</li>
+  <li><code>&lt;tex-box&gt;</code> のコマンド名は、バックスラッシュの後に 2 文字以上が必要です。また、装飾の命令の名前（<a href="#xymatrix"><code>&lt;decor-command-name&gt;</code></a>）と <code>\relax</code> は除きます。</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="dir">10. 線・円・枠：<code>&lt;dir&gt;</code>、<code>&lt;cir&gt;</code>、<code>&lt;frame-main&gt;</code></h2>
+<script type="text/x-grammar">
+<dir> ::= variant:/[\^_0123]/? '{' main:<dir-main> '}'
+              ⇒ AST.ObjectBox.Dir(variant ?? "", main)
+
+<dir-main> ::= m:~/[-.~<>()`'|*+\/=:a-zA-Z@ ]+/?
+              ⇒ m ?? ""
+
+<cir-radius> ::= v:<vector>
+              ⇒ AST.ObjectBox.Cir.Radius.Vector(v)
+               | ε
+              ⇒ AST.ObjectBox.Cir.Radius.Default()
+
+<cir> ::= <nonempty-cir>
+        | ε
+              ⇒ AST.ObjectBox.Cir.Cir.Full()
+
+<nonempty-cir> ::= startDiag:<diag> orient:/[_^]/ endDiag:<diag>
+              ⇒ AST.ObjectBox.Cir.Cir.Segment(startDiag, orient, endDiag)
+
+<frame-radius> ::= v:<frame-radius-vector>
+              ⇒ AST.ObjectBox.Frame.Radius.Vector(v)
+                 | ε
+              ⇒ AST.ObjectBox.Frame.Radius.Default()
+
+<frame-radius-vector> ::= '<' x:<dimen> ',' y:<dimen> '>'
+              ⇒ AST.Vector.Abs(x, y)
+                        | '<' d:<dimen> '>'
+              ⇒ AST.Vector.Abs(d, d)
+
+<frame-main> ::= ~/((_|\^)?(\\\{|\\\}|\(|\)))|[\-=oe,\.\*]*/
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>dir</code>、<code>dirMain</code>、<code>cirRadius</code>、<code>cir</code>、<code>nonemptyCir</code>、<code>frameRadius</code>、<code>frameRadiusVector</code>、<code>frameMain</code>（<code>&lt;dir-main&gt;</code> の正規表現は、実装の 1 文字ずつの選択を、同じ意味の文字クラスにまとめて書いたもの）</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>構文</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>\dir{-}</code>、<code>\dir2{-}</code></td><td>名前 main の部品（線 <code>-</code>、点線 <code>.</code>、矢じり <code>&gt;</code> など）。variant は種類の指定で、<code>^</code>・<code>_</code> は上半分・下半分、<code>2</code>・<code>3</code> は二重線・三重線。<code>0</code>・<code>1</code> は構文上は受け付けるが、実装では省略したときと同じになる。<code>\newdir</code> で定義した名前も使える。</td></tr>
+<tr><td class="syn"><code>\cir&lt;4pt&gt;{}</code></td><td>半径 radius の円。半径を省略すると、<code>c</code> の枠の右側の幅（<code>c.r</code>）を半径にする。</td></tr>
+<tr><td class="syn"><code>\cir{l^r}</code></td><td>円弧。orient の向き（<code>^</code> は反時計回り、<code>_</code> は時計回り）に進むとき、接線が startDiag を向く点から、接線が endDiag を向く点までを描く。diag は円周上の位置ではなく接線の向きなので、<code>\cir{l^r}</code> は左半分の円になる。</td></tr>
+<tr><td class="syn"><code>\frm{-}</code>、<code>\frm&lt;4pt&gt;{=}</code></td><td>枠。main は形（<code>-</code> 四角、<code>=</code> 二重の四角、<code>.</code> 点線、<code>o</code> 円、<code>e</code> 楕円、<code>,</code> 影、<code>*</code> 塗りつぶし、<code>(</code> <code>)</code> <code>\{</code> <code>\}</code> かっこ など）。radius は角の丸みや楕円の半径。</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="curve">11. 曲線：<code>&lt;curve&gt;</code></h2>
+<script type="text/x-grammar">
+<curve> ::= '\crv' modifiers:<curve-modifier> '{' objects:<curve-object> poslist:<curve-poslist> '}'
+              ⇒ AST.ObjectBox.Curve(modifiers, objects, poslist)
+
+<curve-modifier> ::= ( '~' <curve-option> )*
+
+<curve-option> ::= 'pc' ⇒ AST.ObjectBox.Curve.Modifier.pc()
+                 | 'pC' ⇒ AST.ObjectBox.Curve.Modifier.pC()
+                 | 'Pc' ⇒ AST.ObjectBox.Curve.Modifier.Pc()
+                 | 'PC' ⇒ AST.ObjectBox.Curve.Modifier.PC()
+                 | 'lc' ⇒ AST.ObjectBox.Curve.Modifier.lc()
+                 | 'lC' ⇒ AST.ObjectBox.Curve.Modifier.lC()
+                 | 'Lc' ⇒ AST.ObjectBox.Curve.Modifier.Lc()
+                 | 'LC' ⇒ AST.ObjectBox.Curve.Modifier.LC()
+                 | 'cC' ⇒ AST.ObjectBox.Curve.Modifier.cC()
+                 | 'p'  ⇒ AST.ObjectBox.Curve.Modifier.p()
+                 | 'P'  ⇒ AST.ObjectBox.Curve.Modifier.P()
+                 | 'l'  ⇒ AST.ObjectBox.Curve.Modifier.l()
+                 | 'L'  ⇒ AST.ObjectBox.Curve.Modifier.L()
+                 | 'c'  ⇒ AST.ObjectBox.Curve.Modifier.c()
+                 | 'C'  ⇒ AST.ObjectBox.Curve.Modifier.C()
+
+<curve-object> ::= ( '~*' object:<object>   ⇒ AST.ObjectBox.Curve.Object.Drop(object)
+                   | '~**' object:<object>  ⇒ AST.ObjectBox.Curve.Object.Connect(object)
+                   )*
+
+<curve-poslist> ::= '&' ps:<curve-poslist2>
+                      ⇒ [AST.ObjectBox.Curve.PosList.CurPos(), ...ps]
+                  | '~@' '&' ps:<curve-poslist2>
+                      ⇒ [AST.ObjectBox.Curve.PosList.AddStack(), ...ps]
+                  | '~@'
+                      ⇒ [AST.ObjectBox.Curve.PosList.AddStack()]
+                  | pos:<pos> '&' ps:<curve-poslist2>
+                      ⇒ [AST.ObjectBox.Curve.PosList.Pos(pos), ...ps]
+                  | pos:<nonempty-pos>
+                      ⇒ [AST.ObjectBox.Curve.PosList.Pos(pos)]
+                  | ε
+                      ⇒ []
+
+<curve-poslist2> ::= '&' ps:<curve-poslist2>
+                      ⇒ [AST.ObjectBox.Curve.PosList.CurPos(), ...ps]
+                   | '~@' '&' ps:<curve-poslist2>
+                      ⇒ [AST.ObjectBox.Curve.PosList.AddStack(), ...ps]
+                   | '~@'
+                      ⇒ [AST.ObjectBox.Curve.PosList.AddStack()]
+                   | pos:<nonempty-pos> '&' ps:<curve-poslist2>
+                      ⇒ [AST.ObjectBox.Curve.PosList.Pos(pos), ...ps]
+                   | pos:<nonempty-pos>
+                      ⇒ [AST.ObjectBox.Curve.PosList.Pos(pos)]
+                   | ε
+                      ⇒ [AST.ObjectBox.Curve.PosList.CurPos()]
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>curve</code>、<code>curveModifier</code>、<code>curveOption</code>、<code>curveObject</code>、<code>curvePoslist</code>、<code>curvePoslist2</code></p>
+<ul>
+  <li>曲線は <code>p</code> から <code>c</code> へ引きます。poslist は <code>&amp;</code> で区切った制御点の並びです。制御点が 1 つなら 2 次、2 つなら 3 次のベジェ曲線、3 つ以上なら B スプラインになります。</li>
+  <li>poslist の要素は、位置 pos（<code>PosList.Pos</code>）、空の要素（<code>PosList.CurPos</code>。その時点の <code>c</code>）、<code>~@</code>（<code>PosList.AddStack</code>。スタックの位置をすべて加える）です。最初の要素だけは空の位置 <code>&lt;pos&gt;</code> も読み、2 つ目以降は空なら <code>CurPos</code> になります。</li>
+  <li><code>~*</code> は曲線に沿って一定の間隔で置くオブジェクト、<code>~**</code> は曲線そのものを描くオブジェクトです。指定がなければ実線で描きます。</li>
+  <li>制御点が 1 つもないときは、結ぶためのオブジェクトで <code>p</code> から <code>c</code> へ直線を引きます。</li>
+  <li>curve-option は、制御点の印や、制御点を結ぶ折れ線を描く指定です。いくつか並べたときは、最後のものだけを使います。curve-option を書かなければ、曲線だけを curve-object で描きます。制御点の印や折れ線を描いても、<code>c</code>、<code>p</code>、向き、直前の曲線は変わりません。</li>
+</ul>
+<div class="table-wrap">
+<table>
+<thead><tr><th>curve-option</th><th>制御点</th><th>曲線</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>~p</code>、<code>~P</code></td><td>各制御点に印を置く。<code>~p</code> は小さな×印。<code>~P</code> は <code>~*</code> のオブジェクト（なければ×印）。</td><td>描かない。</td></tr>
+<tr><td class="syn"><code>~l</code>、<code>~L</code></td><td><code>p</code>、制御点、<code>c</code> を順に直線で結ぶ。<code>~l</code> は実線。<code>~L</code> は <code>~**</code> のオブジェクト（なければ実線）で結び、<code>~*</code> のオブジェクトがあれば各制御点にも置く。</td><td>描かない。</td></tr>
+<tr><td class="syn"><code>~c</code>、<code>~C</code></td><td>描かない。</td><td>curve-object で描く（curve-option を書かないときと同じ）。</td></tr>
+<tr><td class="syn"><code>~pc</code>、<code>~Pc</code>、<code>~lc</code>、<code>~Lc</code></td><td>1 文字目の <code>p</code>・<code>P</code>・<code>l</code>・<code>L</code> と同じ。</td><td>curve-object を使わず、実線で描く。</td></tr>
+<tr><td class="syn"><code>~pC</code>、<code>~PC</code>、<code>~lC</code>、<code>~LC</code></td><td>同上。</td><td>curve-object で描く。</td></tr>
+<tr><td class="syn"><code>~cC</code></td><td>描かない。</td><td>実線と curve-object の両方で描く。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="note">
+<p>2 文字の curve-option は、1 文字のものより前にあります。逆にすると <code>~pc</code> の <code>p</code> だけが読まれ、続く <code>c</code> で <code>\crv</code> 全体が失敗します。</p>
+<p><code>'~*'</code> は <code>'~**'</code> より前にあります。<code>~**…</code> を読むと、まず <code>'~*'</code> が合い、続く <code>*…</code> をオブジェクトとして読もうとして失敗します。そこで後戻りして <code>'~**'</code> を試すので、結果として正しく解析されます。</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="modifier">12. 修飾子：<code>&lt;modifier&gt;</code>、<code>&lt;shape&gt;</code></h2>
+<p>修飾子は、オブジェクトの前に書いて、その大きさ・形・基準点・向きを変えます。左から順に解釈します。</p>
+<script type="text/x-grammar">
+<modifier> ::= '!' vector:<vector>
+                 ⇒ AST.Modifier.Vector(vector)
+             | '!'
+                 ⇒ AST.Modifier.RestoreOriginalRefPoint()
+             | '[' shape:<shape> ']'
+                 ⇒ shape
+             | 'i'
+                 ⇒ AST.Modifier.Invisible()
+             | 'h'
+                 ⇒ AST.Modifier.Hidden()
+             | op:<add-op> size:<size>
+                 ⇒ AST.Modifier.AddOp(op, size)
+             | direction:<nonempty-direction>
+                 ⇒ AST.Modifier.Direction(direction)
+
+<add-op> ::= '+='  ⇒ AST.Modifier.AddOp.GrowTo()
+           | '-='  ⇒ AST.Modifier.AddOp.ShrinkTo()
+           | '+'   ⇒ AST.Modifier.AddOp.Grow()
+           | '-'   ⇒ AST.Modifier.AddOp.Shrink()
+           | '='   ⇒ AST.Modifier.AddOp.Set()
+
+<size> ::= v:<vector>
+             ⇒ AST.Modifier.AddOp.VactorSize(v)
+         | ε
+             ⇒ AST.Modifier.AddOp.DefaultSize()
+
+<shape> ::= '.'
+              ⇒ AST.Modifier.Shape.Point()
+          | f:<frame-shape> &']'
+              ⇒ f
+          | name:<alphabets>
+              ⇒ AST.Modifier.Shape.Alphabets(name)
+          | '=' name:<alphabets>
+              ⇒ AST.Modifier.Shape.DefineShape(name)
+          | ε
+              ⇒ AST.Modifier.Shape.Rect()
+
+<frame-shape> ::= 'F' main:<frame-main> options:( ':' ( v:<frame-radius-vector>  ⇒ AST.Modifier.Shape.Frame.Radius(v)
+                                                     | c:<color-name>           ⇒ AST.Modifier.Shape.Frame.Color(c)
+                                                     )
+                                               )*
+              ⇒ AST.Modifier.Shape.Frame(main が "" なら "-", options)
+
+<alphabets>  ::= ~/[a-zA-Z]+/
+
+<color-name> ::= ~/[a-zA-Z][a-zA-Z0-9]*/
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>modifier</code>、<code>addOp</code>、<code>size</code>、<code>shape</code>、<code>frameShape</code>、<code>alphabets</code>、<code>colorName</code></p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>構文</th><th>AST</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>!v</code></td><td class="ast"><code>Modifier.Vector</code></td><td>オブジェクトを v の逆向きにずらす。結果として、オブジェクトの中の点 v が基準点に来る。</td></tr>
+<tr><td class="syn"><code>!</code></td><td class="ast"><code>Modifier.RestoreOriginalRefPoint</code></td><td>基準点を、オブジェクトボックス自身が決めた元の基準点に戻す。数式の場合は、ベースライン上の点（数式の枠の中央ではない）。</td></tr>
+<tr><td class="syn"><code>i</code></td><td class="ast"><code>Modifier.Invisible</code></td><td>描かない。大きさ（枠）は残す。</td></tr>
+<tr><td class="syn"><code>h</code></td><td class="ast"><code>Modifier.Hidden</code></td><td>構文は受け付けるが、実装では何もしない。</td></tr>
+<tr><td class="syn"><code>+</code>、<code>+&lt;2pt&gt;</code></td><td class="ast"><code>AddOp.Grow</code></td><td>枠を広げる。size を省略すると、両側に <code>objectmargin</code> ずつ広げる。</td></tr>
+<tr><td class="syn"><code>-</code></td><td class="ast"><code>AddOp.Shrink</code></td><td>枠を狭める。</td></tr>
+<tr><td class="syn"><code>=</code></td><td class="ast"><code>AddOp.Set</code></td><td>枠の大きさを size にする。</td></tr>
+<tr><td class="syn"><code>+=</code>、<code>-=</code></td><td class="ast"><code>AddOp.GrowTo</code><br><code>AddOp.ShrinkTo</code></td><td>枠を、少なくとも（多くとも）size の大きさにする。</td></tr>
+<tr><td class="syn"><code>r</code>、<code>v(1,1)</code> など</td><td class="ast"><code>Modifier.Direction</code></td><td>今の向き（角度）を変える。<code>\dir</code> などの向きのある部品は、この向きで描く。</td></tr>
+<tr><td class="syn"><code>[.]</code></td><td class="ast"><code>Shape.Point</code></td><td>枠を、広がりのない点にする。</td></tr>
+<tr><td class="syn"><code>[]</code></td><td class="ast"><code>Shape.Rect</code></td><td>枠を四角にする。</td></tr>
+<tr><td class="syn"><code>[o]</code>、<code>[l]</code>、<code>[red]</code> など</td><td class="ast"><code>Shape.Alphabets</code></td><td>名前の付いた修飾子を使う。組み込みの名前は次のとおり。
+<br><code>o</code>：枠を円にする。
+<br><code>l</code>・<code>r</code>：オブジェクトを位置の左側（右側）に置く。基準点は、枠の右端（左端）から高さの半分だけ内側の点になる。
+<br><code>u</code>・<code>d</code>：オブジェクトを位置の上側（下側）に置く。基準点は、枠の下端（上端）から幅の半分だけ内側の点になる。
+<br><code>l</code>・<code>r</code> で高さが幅より大きいとき、<code>u</code>・<code>d</code> で幅が高さより大きいときは、基準点を枠の中央にする。
+<br><code>c</code>：基準点を枠の中央にする。
+<br>CSS の色名：色を変える。</td></tr>
+<tr><td class="syn"><code>[=name]</code></td><td class="ast"><code>Shape.DefineShape</code></td><td>同じオブジェクトで、それより前に書いた修飾子のうち、スタイル（色と、<code>[=name]</code> で登録した名前）だけを、名前 name で登録する。枠や形（<code>[F-]</code>、<code>[o]</code> など）は登録しない。組み込みの名前は上書きできない。</td></tr>
+<tr><td class="syn"><code>[F]</code>、<code>[F=:red]</code> など</td><td class="ast"><code>Shape.Frame</code></td><td>オブジェクトの背面に枠を描く。main の意味は <code>\frm</code> と同じ（省略すると <code>-</code>）。<code>:</code> の後に、角の丸み（ベクトル）か色を続けられる。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="note">
+<p><code>'!' &lt;vector&gt;</code> は <code>'!'</code> 単独より、<code>'+='</code> と <code>'-='</code> は <code>'+'</code> と <code>'-'</code> より前にあります。<code>&lt;frame-shape&gt;</code> は <code>&lt;alphabets&gt;</code> より前にあり、<code>]</code> まで読めたときだけ枠として扱います。そのため <code>[Fred]</code> は名前 <code>Fred</code> になります。ただし <code>&lt;frame-main&gt;</code> の文字（<code>o</code>、<code>e</code> など）だけでできた名前は枠として読むので、<code>[Foo]</code> は名前 <code>Foo</code> ではなく、枠 <code>F</code> の main <code>oo</code>（二重の円）になります。</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="direction">13. 方向：<code>&lt;direction&gt;</code>、<code>&lt;diag&gt;</code></h2>
+<script type="text/x-grammar">
+<direction> ::= dir:<direction0> rots:<direction1>*
+                  ⇒ AST.Direction.Compound(dir, rots)
+
+<nonempty-direction> ::= dir:<nonempty-direction0> rots:<direction1>*
+                  ⇒ AST.Direction.Compound(dir, rots)
+                       | dir:<direction0> rots:<direction1>+
+                  ⇒ AST.Direction.Compound(dir, rots)
+
+<direction0> ::= <direction2>
+               | diag:<diag>
+                  ⇒ AST.Direction.Diag(diag)
+
+<nonempty-direction0> ::= <direction2>
+                        | diag:<nonempty-diag>
+                  ⇒ AST.Direction.Diag(diag)
+
+<direction1> ::= ':' vector:<vector>
+                  ⇒ AST.Direction.RotVector(vector)
+               | '_'
+                  ⇒ AST.Direction.RotAntiCW()
+               | '^'
+                  ⇒ AST.Direction.RotCW()
+
+<direction2> ::= 'v' vector:<vector>
+                  ⇒ AST.Direction.Vector(vector)
+               | 'q' '{' posDecor:<pos-decor> '}'
+                  ⇒ AST.Direction.ConstructVector(posDecor)
+
+<diag> ::= <nonempty-diag>
+         | ε
+             ⇒ AST.Diag.Default()
+
+<nonempty-diag> ::= /ld|dl/  ⇒ AST.Diag.LD()
+                  | /rd|dr/  ⇒ AST.Diag.RD()
+                  | /lu|ul/  ⇒ AST.Diag.LU()
+                  | /ru|ur/  ⇒ AST.Diag.RU()
+                  | 'l'      ⇒ AST.Diag.L()
+                  | 'r'      ⇒ AST.Diag.R()
+                  | 'd'      ⇒ AST.Diag.D()
+                  | 'u'      ⇒ AST.Diag.U()
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>direction</code>、<code>nonemptyDirection</code>、<code>direction0</code>、<code>nonemptyDirection0</code>、<code>direction1</code>、<code>direction2</code>、<code>diag</code>、<code>nonemptyDiag</code></p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>構文</th><th>AST</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>l</code>、<code>ru</code> など</td><td class="ast"><code>Diag.*</code></td><td>左（180°）、右上（45°）などの 8 方向。</td></tr>
+<tr><td class="syn">空</td><td class="ast"><code>Diag.Default</code></td><td>今の向き（直前の接続の向きなど）。</td></tr>
+<tr><td class="syn"><code>v(1,1)</code></td><td class="ast"><code>Direction.Vector</code></td><td>ベクトルの向き。</td></tr>
+<tr><td class="syn"><code>q{…}</code></td><td class="ast"><code>Direction.ConstructVector</code></td><td>中の <code>&lt;pos-decor&gt;</code> を実行し、その結果の <code>p</code> から <code>c</code> への向き。実行後、<code>p</code>、<code>c</code> と座標系は元に戻す。</td></tr>
+<tr><td class="syn"><code>^</code>、<code>_</code></td><td class="ast"><code>Direction.RotCW</code><br><code>Direction.RotAntiCW</code></td><td>向きを 90° 回す。<code>^</code> は反時計回り（+90°）、<code>_</code> は時計回り（−90°）。クラス名の CW（時計回り）とは逆なので注意。</td></tr>
+<tr><td class="syn"><code>:(1,1)</code></td><td class="ast"><code>Direction.RotVector</code></td><td>ベクトルの角度だけ向きを回す。</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="command">14. 命令：<code>&lt;command&gt;</code></h2>
+<p>装飾 <code>&lt;decor&gt;</code> は、次の命令の並びです。</p>
+<script type="text/x-grammar">
+<command> ::= '\ar' forms:<arrow-form>* path:<path>
+                ⇒ AST.Command.Ar(forms, path)
+            | '\xymatrix' <xymatrix>
+            | '\PATH' path:<path>
+                ⇒ AST.Command.Path(path)
+            | '\afterPATH' '{' decor:<decor> '}' path:<path>
+                ⇒ AST.Command.AfterPath(decor, path)
+            | '\save' pos:<pos>
+                ⇒ AST.Command.Save(pos)
+            | '\restore'
+                ⇒ AST.Command.Restore()
+            | '\POS' pos:<pos>
+                ⇒ AST.Command.Pos(pos)
+            | '\afterPOS' '{' decor:<decor> '}' pos:<pos>
+                ⇒ AST.Command.AfterPos(decor, pos)
+            | '\drop' object:<object>
+                ⇒ AST.Command.Drop(object)
+            | '\connect' object:<object>
+                ⇒ AST.Command.Connect(object)
+            | '\relax'
+                ⇒ AST.Command.Relax()
+            | '\xyignore' '{' pos:<pos> decor:<decor> '}'
+                ⇒ AST.Command.Ignore(pos, decor)
+            | '\xyshowAST' '{' pos:<pos> decor:<decor> '}'
+                ⇒ AST.Command.ShowAST(pos, decor)
+            | <twocell-command>
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>command</code></p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>構文</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>\ar…</code></td><td>矢印を描く（<a href="#arrow">15 章</a>、<a href="#path">16 章</a>）。</td></tr>
+<tr><td class="syn"><code>\xymatrix…</code></td><td>行列を描く（<a href="#xymatrix">17 章</a>）。結果は <code>AST.Command.Xymatrix</code>。</td></tr>
+<tr><td class="syn"><code>\PATH …</code></td><td>経路を描く。<code>\ar</code> と違い、矢印の形の指定はなく、既定の部品もない。</td></tr>
+<tr><td class="syn"><code>\afterPATH{d} …</code></td><td>経路を描いた後に、装飾 d を実行する。</td></tr>
+<tr><td class="syn"><code>\save pos</code>、<code>\restore</code></td><td>今の状態（位置、座標系など）を退避してから pos を実行する。<code>\restore</code> で、最後に退避した状態に戻す。</td></tr>
+<tr><td class="syn"><code>\POS pos</code></td><td>pos を実行する。</td></tr>
+<tr><td class="syn"><code>\afterPOS{d} pos</code></td><td>pos を実行した後に、装飾 d を実行する。</td></tr>
+<tr><td class="syn"><code>\drop o</code>、<code>\connect o</code></td><td><code>*o</code>、<code>**o</code> と同じ。</td></tr>
+<tr><td class="syn"><code>\relax</code></td><td>何もしない。</td></tr>
+<tr><td class="syn"><code>\xyignore{…}</code></td><td>中を解析するが、何も描かない。</td></tr>
+<tr><td class="syn"><code>\xyshowAST{…}</code></td><td>中を描かずに、AST を文字列にしてブラウザのコンソールに出力する（デバッグ用）。</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="arrow">15. 矢印の形：<code>&lt;arrow-form&gt;</code></h2>
+<p><code>\ar</code> の後には、矢印の形を変える指定 <code>&lt;arrow-form&gt;</code> を 0 個以上書けます。その後に経路 <code>&lt;path&gt;</code>（16 章）が続きます。</p>
+<script type="text/x-grammar">
+<arrow-form> ::= '@' c:~/[\-\.~=:]/
+                   ⇒ AST.Command.Ar.Form.ChangeStem(c)
+               | '@' '!'
+                   ⇒ AST.Command.Ar.Form.DashArrowStem()
+               | '@' '/' direction:<direction> dist:<loose-dimen>? '/'
+                   ⇒ AST.Command.Ar.Form.CurveArrow(direction, dist ?? ".5pc")
+               | '@' '(' out:<direction> ',' in:<direction> ')'
+                   ⇒ AST.Command.Ar.Form.CurveFitToDirection(out, in)
+               | '@' '`' coord:<coord>
+                   ⇒ AST.Command.Ar.Form.CurveWithControlPoints(coord)
+               | '@' '[' shape:<shape> ']'
+                   ⇒ AST.Command.Ar.Form.AddShape(shape)
+               | '@' '*' '{' modifiers:<modifier>* '}'
+                   ⇒ AST.Command.Ar.Form.AddModifiers(modifiers)
+               | '@' '<' d:<dimen> '>'
+                   ⇒ AST.Command.Ar.Form.Slide(d)
+               | '|' anchor:<anchor> it:<it>
+                   ⇒ AST.Command.Ar.Form.LabelAt(anchor, it)
+               | '^' anchor:<anchor> it:<it>
+                   ⇒ AST.Command.Ar.Form.LabelAbove(anchor, it)
+               | '_' anchor:<anchor> it:<it>
+                   ⇒ AST.Command.Ar.Form.LabelBelow(anchor, it)
+               | '@' '?'
+                   ⇒ AST.Command.Ar.Form.ReverseAboveAndBelow()
+               | '@' variant:~/[\^_0123]/? tct:<tip-conn-tip>?
+                   ⇒ tct があれば AST.Command.Ar.Form.BuildArrow(variant ?? "", tct.tail, tct.stem, tct.head)
+                   ⇒ tct がなければ AST.Command.Ar.Form.ChangeVariant(variant ?? "")
+
+<tip-conn-tip> ::= '{' t1:<nonempty-tip>? stem:<nonempty-conn>? t2:<nonempty-tip>? '}'
+                   ⇒ { tail, stem, head }   -- 下の表を参照
+
+<nonempty-tip> ::= cs:~/[<>()|'`+\/a-zA-Z ]+/
+                   ⇒ AST.Command.Ar.Form.Tip.Tipchars(cs)
+                 | '*' object:<object>
+                   ⇒ AST.Command.Ar.Form.Tip.Object(object)
+                 | dir:<dir>
+                   ⇒ AST.Command.Ar.Form.Tip.Dir(dir)
+
+<nonempty-conn> ::= cs:~/[\-\.~=:]+/
+                   ⇒ AST.Command.Ar.Form.Conn.Connchars(cs)
+                  | '*' object:<object>
+                   ⇒ AST.Command.Ar.Form.Conn.Object(object)
+                  | dir:<dir>
+                   ⇒ AST.Command.Ar.Form.Conn.Dir(dir)
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>arrowForm</code>、<code>tipConnTip</code>、<code>nonemptyTip</code>、<code>nonemptyConn</code></p>
+<p><code>&lt;tip-conn-tip&gt;</code> の結果（矢印の尾 tail、軸 stem、頭 head）は、書いた部分によって次のように決まります。空の矢じりは <code>Tip.Tipchars("")</code> です。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>書いたもの</th><th>例</th><th>tail</th><th>stem</th><th>head</th></tr></thead>
+<tbody>
+<tr><td>何もなし</td><td class="syn"><code>@{}</code></td><td>空</td><td><code>Connchars("")</code></td><td>空</td></tr>
+<tr><td>矢じり 1 つだけ</td><td class="syn"><code>@{&gt;}</code></td><td>空</td><td><code>Connchars("-")</code></td><td>t1</td></tr>
+<tr><td>それ以外</td><td class="syn"><code>@{-&gt;}</code>、<code>@{&lt;-}</code></td><td>t1（なければ空）</td><td>stem（なければ <code>Connchars("")</code>）</td><td>t2（なければ空）</td></tr>
+</tbody>
+</table>
+</div>
+<div class="table-wrap">
+<table>
+<thead><tr><th>構文</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>@{-&gt;}</code>、<code>@2{=&gt;}</code></td><td>矢印の尾・軸・頭を指定する。variant は線の種類（<code>2</code> は二重線など）。</td></tr>
+<tr><td class="syn"><code>@2</code>、<code>@^</code></td><td>線の種類だけを変える。</td></tr>
+<tr><td class="syn"><code>@-</code>、<code>@.</code>、<code>@=</code> など</td><td>軸の線だけを変える。</td></tr>
+<tr><td class="syn"><code>@!</code></td><td>軸を破線にする指定だが、実装では何もしない。</td></tr>
+<tr><td class="syn"><code>@/^1pc/</code></td><td>矢印を曲げる。direction の側へ dist（省略すると <code>.5pc</code>）だけふくらませる。</td></tr>
+<tr><td class="syn"><code>@(u,d)</code></td><td>出る向き out と入る向き in を指定して曲げる。</td></tr>
+<tr><td class="syn"><code>@`{(1,1)}</code></td><td>制御点を指定して曲げる。</td></tr>
+<tr><td class="syn"><code>@[F]</code>、<code>@*{…}</code></td><td>矢印の部品に付ける修飾子を、指定したものに置き換える。</td></tr>
+<tr><td class="syn"><code>@&lt;2pt&gt;</code></td><td>矢印全体を、向きに対して横に d だけずらす。</td></tr>
+<tr><td class="syn"><code>^a</code>、<code>_a</code>、<code>|a</code></td><td>矢印の上側・下側・線上に置くラベルを設定する。経路のすべての区間に付く（16 章の <code>~+{…}</code> と同じ）。設定は上書きなので、最後に書いた 1 つだけが残る（<code>\ar^a_b[r]</code> では b だけ）。別名は付けられない。</td></tr>
+<tr><td class="syn"><code>@?</code></td><td>これより後に書いた arrow-form の <code>^</code> と <code>_</code> の上下を入れ替える。経路のラベル（<code>[r]^a</code>）には効かない。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="note">
+<p><strong>書く順番で結果が変わる</strong>：<code>@/…/</code>、<code>@(…)</code>、<code>@`…</code> は、その時点の軸と修飾子を使って曲線を作ります。そのため、<code>@/^/@{.&gt;}</code> では曲線に <code>.</code> が使われません。軸を変えるときは、曲げる指定より前に書きます。</p>
+<p><code>'@' ~/[\-\.~=:]/</code> は最初の選択肢です。そのため <code>@=</code> は軸の変更になり、<code>&lt;add-op&gt;</code> などとは解釈されません。最後の選択肢は <code>'@'</code> だけでも成功するので、<code>@</code> の後に他のどの形にも合わない文字が続くと、<code>ChangeVariant("")</code> になり、その文字は経路として読まれます。</p>
+</div>
+
+<h3>例</h3>
+<pre><code>\ar@{-&gt;}[r]^a</code></pre>
+<script type="text/x-grammar">
+AST.Command.Ar(
+  forms: [
+    AST.Command.Ar.Form.BuildArrow("", Tip.Tipchars(""), Conn.Connchars("-"), Tip.Tipchars(">"))  -- @{->}
+  ],
+  path: AST.Command.Path.Path([
+    AST.Command.Path.LastSegment(
+      AST.Command.Path.Segment(
+        pos: AST.Pos.Coord(AST.Coord.Hops("", ["r"]), []),                                     -- [r]
+        slide: AST.Slide(None),
+        labels: AST.Command.Path.Labels([
+          AST.Command.Path.Label.Above(                                                       -- ^a
+            AST.Pos.Place(AST.Place(0, 0, undefined, AST.Slide(None))),
+            AST.Object([], AST.ObjectBox.Text(‹\labelstyle a›)),
+            None)
+        ])
+      )
+    )
+  ])
+)
+</script>
+<p>実装のパーサーで解析した結果です（<code>Tip.</code>、<code>Conn.</code> は <code>AST.Command.Ar.Form.</code> を省略したもの）。</p>
+
+<!-- ============================================================ -->
+<h2 id="path">16. 経路とラベル：<code>&lt;path&gt;</code>、<code>&lt;label&gt;</code></h2>
+<p>経路は、区間 <code>&lt;segment&gt;</code> の並びです。区間ごとに、行き先の位置と、ラベルを書きます。区間の間に、動作やラベルの指定を挟めます。</p>
+<script type="text/x-grammar">
+<path> ::= elements:<path2>([])
+             ⇒ AST.Command.Path.Path(elements)
+
+<path2>(fc) ::= e:<path3> rest:<path2>(fc)
+                  ⇒ [e, ...rest]
+              | '~' '{' fc2:<path2>(fc) '}' rest:<path2>(fc2)
+                  ⇒ rest
+              | s:<segment>
+                  ⇒ [AST.Command.Path.LastSegment(s)]
+              | ε
+                  ⇒ fc
+
+<path3> ::= '~' '=' '{' posDecor:<pos-decor> '}'
+              ⇒ AST.Command.Path.SetBeforeAction(posDecor)
+          | '~' '/' '{' posDecor:<pos-decor> '}'
+              ⇒ AST.Command.Path.SetAfterAction(posDecor)
+          | '~' '<' '{' labels:<labels> '}'
+              ⇒ AST.Command.Path.AddLabelNextSegmentOnly(labels)
+          | '~' '>' '{' labels:<labels> '}'
+              ⇒ AST.Command.Path.AddLabelLastSegmentOnly(labels)
+          | '~' '+' '{' labels:<labels> '}'
+              ⇒ AST.Command.Path.AddLabelEverySegment(labels)
+          | "'" segment:<segment>
+              ⇒ AST.Command.Path.StraightSegment(segment)
+          | '`' turn:<turn> segment:<segment>
+              ⇒ AST.Command.Path.TurningSegment(turn, segment)
+
+<turn> ::= cir:<nonempty-cir> radius:<turn-radius>
+             ⇒ AST.Command.Path.Turn.Cir(cir, radius)
+         | diag:<diag> radius:<turn-radius>
+             ⇒ AST.Command.Path.Turn.Diag(diag, radius)
+
+<turn-radius> ::= '/' d:<dimen>
+                    ⇒ AST.Command.Path.TurnRadius.Dimen(d)
+                | ε
+                    ⇒ AST.Command.Path.TurnRadius.Default()
+
+<segment> ::= pos:<nonempty-pos> slide:<path-slide> labels:<labels>
+                ⇒ AST.Command.Path.Segment(pos, slide, labels)
+
+<path-slide> ::= '<' d:<dimen> '>'
+                   ⇒ AST.Slide(Some(d))
+               | ε
+                   ⇒ AST.Slide(None)
+
+<labels> ::= labels:<label>*
+               ⇒ AST.Command.Path.Labels(labels)
+
+<label> ::= '^' anchor:<anchor> it:<it> alias:<alias>
+              ⇒ AST.Command.Path.Label.Above(AST.Pos.Place(anchor), it, alias)
+          | '_' anchor:<anchor> it:<it> alias:<alias>
+              ⇒ AST.Command.Path.Label.Below(AST.Pos.Place(anchor), it, alias)
+          | '|' anchor:<anchor> it:<it> alias:<alias>
+              ⇒ AST.Command.Path.Label.At(AST.Pos.Place(anchor), it, alias)
+
+<anchor> ::= '-' a:<anchor>
+               ⇒ AST.Place(1, 1, AST.Place.Factor(0.5), undefined).compound(a)
+           | <place>
+
+<it> ::= shapes:( '[' <shape> ']' )* o:<it2>
+           ⇒ AST.Object([...shapes, ...o.modifiers], o.object)
+
+<it2> ::= c:/[0-9a-zA-Z]/
+            ⇒ AST.Object([], AST.ObjectBox.Text(‹\labelstyle c›))
+        | cs:/\\[a-zA-Z][a-zA-Z0-9]*/
+            ⇒ AST.Object([], AST.ObjectBox.Text(‹\labelstyle cs›))
+        | '{' text:<text> ~'}'
+            ⇒ AST.Object([], AST.ObjectBox.Text(‹\labelstyle text›))
+        | '*' <object>
+        | '@' dir:<dir>
+            ⇒ AST.Object([], dir)
+
+<alias> ::= ( '=' '"' id:<id> '"' )?
+              ⇒ id があれば Some(id)、なければ None
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>path</code>、<code>path2</code>、<code>path3</code>、<code>turn</code>、<code>turnRadius</code>、<code>segment</code>、<code>pathSlide</code>、<code>labels</code>、<code>label</code>、<code>anchor</code>、<code>it</code>、<code>it2</code>、<code>alias</code></p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>構文</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>[r]</code> など</td><td>最後の区間（<code>LastSegment</code>）。行き先 pos まで、矢印の部品で結ぶ。</td></tr>
+<tr><td class="syn"><code>'pos</code></td><td>途中の区間。pos まで、最後の区間と同じ結び方で結び（<code>@/…/</code> を付ければ曲線になる）、経路を続ける。最後の区間との違いは、「最後の区間だけ」のラベル（<code>\ar</code> の頭の矢じりなど）が付かないこと。</td></tr>
+<tr><td class="syn"><code>`ul pos</code></td><td>途中の区間。角を turn の向きに曲がってから pos へ向かう。<code>/d</code> で曲がり角の半径を指定する（既定値は <code>turnradius</code>）。</td></tr>
+<tr><td class="syn"><code>~={…}</code></td><td>各区間を結ぶ動作を設定する。区間の両端を <code>p</code> と <code>c</code> にしてから、この <code>&lt;pos-decor&gt;</code> を実行する。<code>\ar</code> では、既定の <code>**\dir{軸}</code> を置き換える。</td></tr>
+<tr><td class="syn"><code>~/{…}</code></td><td>各区間を描いた後に実行する <code>&lt;pos-decor&gt;</code> を設定する。</td></tr>
+<tr><td class="syn"><code>~&lt;{…}</code>、<code>~&gt;{…}</code>、<code>~+{…}</code></td><td>ラベルを、次の区間だけ・最後の区間だけ・すべての区間に付ける。<code>\ar</code> の尾と頭の矢じりは <code>~&lt;</code> と <code>~&gt;</code> で付けているので、<code>\ar</code> の中で使うと矢じりが置き換わる。</td></tr>
+<tr><td class="syn"><code>~{…}</code></td><td>経路が最後の区間なしで終わったときに、その末尾に続けて使う経路を設定する（引数 fc。英語では failure continuation）。たとえば <code>'[r]~{[d]}</code> は、途中の区間 <code>[r]</code> の後に最後の区間 <code>[d]</code> が続く経路になる。</td></tr>
+<tr><td class="syn"><code>&lt;2pt&gt;</code>（区間の後）</td><td>区間を、向きに対して横に d だけずらす。設定は以降の区間にも残る。</td></tr>
+<tr><td class="syn"><code>^a</code>、<code>_a</code>、<code>|a</code></td><td>区間の上側・下側・線上にラベル a を置く。anchor で区間上の位置を、<code>="id"</code> で名前を付けて後から参照できる位置を指定する。</td></tr>
+<tr><td class="syn"><code>-</code>（anchor の先頭）</td><td>両端を切り落とした区間の中点を基準にする。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="note">
+<p><code>&lt;it2&gt;</code> の 1 文字の選択肢は、数字か英字 1 文字だけを読みます。<code>^ab</code> のラベルは <code>a</code> だけで、<code>b</code> は次に解析されます。2 文字以上のラベルは <code>^{ab}</code> と書きます。</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="xymatrix">17. 行列：<code>&lt;xymatrix&gt;</code></h2>
+<script type="text/x-grammar">
+<xymatrix> ::= setup:<setup> '{' rows:<rows> '}'
+                 ⇒ AST.Command.Xymatrix(setup, rows)
+
+<setup> ::= <switch>*
+
+<switch> ::= '"' prefix:~/[^"]+/ ~'"'
+               ⇒ AST.Command.Xymatrix.Setup.Prefix(prefix)
+           | '@!' rc:~/[RC]/? dimen:( ~'0'   ⇒ "0em"
+                                    | ~'=' <dimen>
+                                    )
+               ⇒ rc が R なら AST.Command.Xymatrix.Setup.PretendEntrySize.Height(dimen)
+               ⇒ rc が C なら AST.Command.Xymatrix.Setup.PretendEntrySize.Width(dimen)
+               ⇒ rc がなければ AST.Command.Xymatrix.Setup.PretendEntrySize.HeightAndWidth(dimen)
+           | '@!' rc:( ~'R' | ~'C' )?
+               ⇒ rc が R なら AST.Command.Xymatrix.Setup.FixGrid.Row()
+               ⇒ rc が C なら AST.Command.Xymatrix.Setup.FixGrid.Column()
+               ⇒ rc がなければ AST.Command.Xymatrix.Setup.FixGrid.RowAndColumn()
+           | '@' k:~/[MWHL]/ addop:<add-op> dimen:<dimen>
+               ⇒ k が M なら AST.Command.Xymatrix.Setup.AdjustEntrySize.Margin(addop, dimen)
+               ⇒ k が W なら AST.Command.Xymatrix.Setup.AdjustEntrySize.Width(addop, dimen)
+               ⇒ k が H なら AST.Command.Xymatrix.Setup.AdjustEntrySize.Height(addop, dimen)
+               ⇒ k が L なら AST.Command.Xymatrix.Setup.AdjustLabelSep(addop, dimen)
+           | '@' direction:<nonempty-direction>
+               ⇒ AST.Command.Xymatrix.Setup.SetOrientation(direction)
+           | '@*[' shape:<shape> ']'
+               ⇒ AST.Command.Xymatrix.Setup.AddModifier(shape)
+           | '@*' addop:<add-op> size:<size>
+               ⇒ AST.Command.Xymatrix.Setup.AddModifier(AST.Modifier.AddOp(addop, size))
+           | '@' rc:~/[RC]/? addop:<add-op> dimen:<dimen>
+               ⇒ rc が R なら AST.Command.Xymatrix.Setup.ChangeSpacing.Row(addop, dimen)
+               ⇒ rc が C なら AST.Command.Xymatrix.Setup.ChangeSpacing.Column(addop, dimen)
+               ⇒ rc がなければ AST.Command.Xymatrix.Setup.ChangeSpacing.RowAndColumn(addop, dimen)
+           | '@1'
+               ⇒ AST.Command.Xymatrix.Setup.AdjustEntrySize.Margin(AST.Modifier.AddOp.Set(), "1pc")
+
+<rows> ::= first:<row> ( '\\' rest:<row> )*
+             ⇒ [first, ...rest]（最後の行が空の要素 1 つだけなら、その行を除く）
+
+<row> ::= first:<entry> ( '&' rest:<entry> )*
+            ⇒ AST.Command.Xymatrix.Row([first, ...rest])
+
+<entry> ::= '*' object:<object> pos:<pos> decor:<decor>
+              ⇒ AST.Command.Xymatrix.Entry.ObjectEntry(object, pos, decor)
+          | ms:<entry-modifier>* box:<loose-objectbox> decor:<decor>
+              ⇒ box が空で ms もなければ AST.Command.Xymatrix.Entry.EmptyEntry(decor)
+              ⇒ それ以外は AST.Command.Xymatrix.Entry.SimpleEntry(modifiers, box.object, decor)
+              --   modifiers は ms の各グループを「後ろのグループから順に」連結したもの
+
+<entry-modifier> ::= '**' '[' shape:<shape> ']'
+                       ⇒ [shape]
+                   | '**' '{' <modifier>* '}'
+
+<loose-objectbox> ::= o:<objectbox> &<end-of-entry>
+                        ⇒ { isEmpty: false, object: o }
+                    | t:( ~/[^\\{}%&]+/?
+                          ( ( ~'{' <text> ~'}'
+                            | ~'\' !~/\\|<decor-command-name>/ ~/[{}%&]/?
+                            | ~/%[^\r\n]*(\r\n|\r|\n)?/
+                            )
+                            ~/[^\\{}%&]+/?
+                          )*
+                        )
+                        ⇒ { isEmpty: t が空白だけ, object: AST.ObjectBox.Text(‹\hbox{$\objectstyle{t}$}›) }
+
+<end-of-entry> ::= /&|\\\\|\}|%|$|\\(<decor-command-name>|relax)(?![a-zA-Z])/
+
+<decor-command-name> ::= ~/(ar|xymatrix|PATH|afterPATH|save|restore|POS|afterPOS|drop|connect|xyignore|xyshowAST|[lrud]+(twocell|uppertwocell|lowertwocell|compositemap)|xtwocell|xuppertwocell|xlowertwocell|xcompositemap)(?![a-zA-Z])/
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>xymatrix</code>、<code>setup</code>、<code>rows</code>、<code>row</code>、<code>entry</code>、<code>entryModifier</code>、<code>looseObjectbox</code>、<code>endOfEntry</code>（<code>&lt;switch&gt;</code> と <code>&lt;decor-command-name&gt;</code> は、この資料で名前を付けた部分。実装では各正規表現の中に同じ名前の並びが直接書かれている）</p>
+<ul>
+  <li><strong>要素の読み方</strong>：要素の中身が 1 つの <code>&lt;objectbox&gt;</code> だけで、その直後で要素が終わる場合（<code>&lt;end-of-entry&gt;</code>）は、それをオブジェクトとして使います。そうでない場合（例：<code>\mathsf{A}^{x}</code>、<code>{}_cE</code>）は、装飾の命令の手前までを TeX の文字列として読み、数式にします。</li>
+  <li>1 つ目の選択肢で <code>&lt;objectbox&gt;</code> を試すとき、中の数式が TeX として正しくなければ、エラーにせずにこの選択肢の失敗として扱います（<code>XyParser.js</code> の <code>tentative()</code>）。</li>
+  <li><code>\relax</code> は <code>&lt;end-of-entry&gt;</code> には含まれますが、<code>&lt;loose-objectbox&gt;</code> の否定先読みには含まれません。そのため <code>A\relax</code> は、文字列 <code>A\relax</code> として数式になります。</li>
+  <li>最後の行が空の要素 1 つだけなら、その行は除かれます。装飾だけの要素も空の要素なので、<code>{A\\ \ar[u]}</code> では <code>\ar</code> ごと消えます。</li>
+</ul>
+<div class="table-wrap">
+<table>
+<thead><tr><th>構文</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>"name"</code></td><td>行列に名前を付ける。各要素の位置は <code>"name行,列"</code> という名前で保存され、絶対位置として参照できる。<code>["name"dr,dc]</code> と <code>["name"rr]</code> は、名前 name の行列での、今の要素からの相対位置になる。</td></tr>
+<tr><td class="syn"><code>@R=1pc</code>、<code>@C+2pt</code>、<code>@=3pc</code></td><td>行の間隔（R）、列の間隔（C）、両方の間隔を変える。</td></tr>
+<tr><td class="syn"><code>@!R</code>、<code>@!C</code>、<code>@!</code></td><td>すべての行（列、両方）の大きさをそろえる。</td></tr>
+<tr><td class="syn"><code>@!R=2pc</code>、<code>@!0</code></td><td>要素の大きさを、高さ（幅、両方）が dimen であるとみなして配置する。</td></tr>
+<tr><td class="syn"><code>@M=2pt</code>、<code>@W</code>、<code>@H</code></td><td>要素の余白、最小の幅、最小の高さを変える。<code>@1</code> は <code>@M=1pc</code> と同じ。</td></tr>
+<tr><td class="syn"><code>@L=3pt</code></td><td>ラベルと矢印の間の距離を変える。</td></tr>
+<tr><td class="syn"><code>@ur</code> など</td><td>行列全体を、その向きに回して配置する。</td></tr>
+<tr><td class="syn"><code>@*[F]</code>、<code>@*+</code></td><td>すべての要素（<code>*o</code> で書いた要素を除く）に修飾子を加える。</td></tr>
+<tr><td class="syn"><code>**[F]A</code>、<code>**{+}A</code></td><td>その要素だけに修飾子を加える。</td></tr>
+<tr><td class="syn"><code>*o pos</code></td><td>要素を、オブジェクト o として置く。pos は解析するが、描画では使われない（<a href="#issues">26 章</a>の 2）。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="note">
+<p><strong>選択肢の順番</strong>：<code>'@!' … ('0' | '=' …)</code> は <code>'@!'</code> 単独より前にあります。<code>'@' ~/[MWHL]/</code> と <code>'@' &lt;nonempty-direction&gt;</code> は、<code>'@' ~/[RC]/? &lt;add-op&gt;</code> より前にあります。方向は小文字の <code>l</code>・<code>r</code>・<code>u</code>・<code>d</code> か、<code>^</code>・<code>_</code>・<code>:</code>・<code>v</code>・<code>q</code> で始まり、<code>R</code>・<code>C</code>・<code>M</code>・<code>W</code>・<code>H</code>・<code>L</code> は大文字なので、互いにぶつかりません。</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="twocell">18. 2-cell：<code>&lt;twocell-command&gt;</code></h2>
+<p>2 つの矢印の間に、2-cell（二重矢印）を描く命令です。</p>
+<script type="text/x-grammar">
+<twocell-command> ::= twocell:<twocell> switches:<twocell-switch>* arrow:<twocell-arrow>
+                        ⇒ AST.Command.Twocell(twocell, switches, arrow)
+
+<twocell> ::= h:/\\[lrud]+twocell/
+                ⇒ AST.Command.Twocell.Twocell(hops, None)
+            | h:/\\[lrud]+uppertwocell/
+                ⇒ AST.Command.Twocell.UpperTwocell(hops, None)
+            | h:/\\[lrud]+lowertwocell/
+                ⇒ AST.Command.Twocell.LowerTwocell(hops, None)
+            | h:/\\[lrud]+compositemap/
+                ⇒ AST.Command.Twocell.CompositeMap(hops, None)
+              -- hops は h の [lrud]+ の部分
+            | kind:( '\xtwocell' | '\xuppertwocell' | '\xlowertwocell' | '\xcompositemap' )
+              '[' hops:~/[lrud]+/ ']' '{' text:<text> '}'
+                ⇒ kind に対応するクラス(hops, Some(AST.Object([], AST.ObjectBox.Text(‹\labelstyle text›))))
+
+<twocell-switch> ::= '^' label:<twocell-label>
+                       ⇒ AST.Command.Twocell.Switch.UpperLabel(label)
+                   | '_' label:<twocell-label>
+                       ⇒ AST.Command.Twocell.Switch.LowerLabel(label)
+                   | '\omit'
+                       ⇒ AST.Command.Twocell.Switch.DoNotSetCurvedArrows()
+                   | '~!'
+                       ⇒ AST.Command.Twocell.Switch.PlaceModMapObject()
+                   | w:/~[`']/ '{' object:<object> '}'
+                       ⇒ AST.Command.Twocell.Switch.ChangeHeadTailObject(w の 2 文字目, object)
+                   | w:/~[\^_]?/ '{' spacer:<object> ( '~**' o:<object> )? '}'
+                       ⇒ AST.Command.Twocell.Switch.ChangeCurveObject(w の 2 文字目以降, spacer, o を Option にしたもの)
+                   | nudge:<nudge>
+                       ⇒ AST.Command.Twocell.Switch.SetCurvature(nudge)
+
+<twocell-label> ::= c:/[0-9a-zA-Z]/
+                      ⇒ AST.Command.Twocell.Label(None, AST.Object([], AST.ObjectBox.Text(‹\twocellstyle c›)))
+                  | cs:/\\[a-zA-Z][a-zA-Z0-9]*/
+                      ⇒ AST.Command.Twocell.Label(None, AST.Object([], AST.ObjectBox.Text(‹\twocellstyle cs›)))
+                  | '{' nudge:<nudge>? '*' object:<object> '}'
+                      ⇒ AST.Command.Twocell.Label(nudge, object)
+                  | '{' nudge:<nudge>? text:<text> ~'}'
+                      ⇒ AST.Command.Twocell.Label(nudge, AST.Object([], AST.ObjectBox.Text(‹\twocellstyle text›)))
+
+<nudge> ::= '<\omit>'
+              ⇒ AST.Command.Twocell.Nudge.Omit()
+          | '<' n:<factor> '>'
+              ⇒ AST.Command.Twocell.Nudge.Number(n)
+
+<twocell-arrow> ::= '{' tok:/[\^_=`'"!]|\\omit/ e:<twocell-label-entry> '}'
+                      ⇒ AST.Command.Twocell.Arrow.WithOrientation(tok, e)
+                  | '{' nudge:<nudge> e:<twocell-label-entry> '}'
+                      ⇒ AST.Command.Twocell.Arrow.WithPosition(nudge, e)
+                  | '{' e:<twocell-label-entry> '}'
+                      ⇒ AST.Command.Twocell.Arrow.WithOrientation("", e)
+                  | ε
+                      ⇒ AST.Command.Twocell.Arrow.WithOrientation("", AST.Object([], AST.ObjectBox.Text(‹\twocellstyle{}›)))
+
+<twocell-label-entry> ::= '*' <object>
+                        | text:<text>
+                            ⇒ AST.Object([], AST.ObjectBox.Text(‹\twocellstyle text›))
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>twocellCommand</code>、<code>twocell</code>、<code>twocellSwitch</code>、<code>twocellLabel</code>、<code>nudge</code>、<code>twocellArrow</code>、<code>twocellLabelEntry</code></p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>構文</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>\rtwocell</code></td><td>今の要素から hops でたどった要素へ、上下 2 本の曲がった矢印と、その間の 2-cell を描く。</td></tr>
+<tr><td class="syn"><code>\ruppertwocell</code>、<code>\rlowertwocell</code></td><td>上（下）の曲がった矢印と直線の矢印、その間の 2-cell を描く。</td></tr>
+<tr><td class="syn"><code>\rcompositemap</code></td><td>途中の点を経由する 2 本の矢印と、合成を表す 2-cell を描く。</td></tr>
+<tr><td class="syn"><code>\xtwocell[r]{x}</code> など</td><td>上と同じ。<code>{x}</code> は displacement（<code>maybeDisplace</code>）として解析するが、描画では使われない（<a href="#issues">26 章</a>の 4）。</td></tr>
+<tr><td class="syn"><code>^a</code>、<code>_a</code></td><td>上（下）の矢印のラベル。<code>{&lt;n&gt; …}</code> で位置をずらす。</td></tr>
+<tr><td class="syn"><code>&lt;n&gt;</code></td><td>曲がり具合を、n × <code>lineElementLength</code> にする（既定の曲がり具合の n 倍ではない）。</td></tr>
+<tr><td class="syn"><code>&lt;\omit&gt;</code>、<code>\omit</code></td><td>曲がった矢印を描かない。2-cell の矢印は描く。</td></tr>
+<tr><td class="syn"><code>~!</code></td><td>各曲線の中点に、modmap object（既定は <code>\dir{|}</code>）を置く。</td></tr>
+<tr><td class="syn"><code>~`{o}</code>、<code>~'{o}</code></td><td>矢印の尾（頭）のオブジェクトを o にする。</td></tr>
+<tr><td class="syn"><code>~{o}</code>、<code>~^{o}</code>、<code>~_{o}</code></td><td>矢印の曲線を描くオブジェクトを変える（両方、上だけ、下だけ）。</td></tr>
+<tr><td class="syn"><code>{=…}</code>、<code>{&lt;n&gt;…}</code></td><td>2-cell の矢印の向き・種類（tok）や位置（nudge）と、そのラベル。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="note">
+<p><code>&lt;twocell-label&gt;</code> の 3 つ目と 4 つ目の選択肢は、どちらも <code>'{' &lt;nudge&gt;?</code> で始まります。3 つ目が <code>*</code> の手前で失敗すると、読んだ分を戻して 4 つ目を試します。</p>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="import">19. 取り込みと方向の定義：<code>&lt;xyimport&gt;</code>、<code>&lt;newdir&gt;</code>、<code>&lt;includegraphics&gt;</code></h2>
+<script type="text/x-grammar">
+<xyimport> ::= '\xyimport' '(' w:<factor> ',' h:<factor> ')'
+               ( '(' x:<factor> ',' y:<factor> ')' )?
+               '{' g:( '\includegraphics' <includegraphics>
+                     | text:<text>  ⇒ AST.ObjectBox.Text(‹\hbox{$\objectstyle{text}$}›)
+                     ) '}'
+                 ⇒ g が \includegraphics なら AST.Pos.Xyimport.Graphics(w, h, x ?? 0, y ?? 0, g)
+                 ⇒ それ以外は AST.Pos.Xyimport.TeXCommand(w, h, x ?? 0, y ?? 0, g)
+
+<newdir> ::= '{' main:<dir-main> ~'}' '{' objects:<composite-object> '}'
+               ⇒ AST.Command.Newdir(main, AST.ObjectBox.CompositeObject(objects))
+
+<includegraphics> ::= '[' attrs:<includegraphics-attr-list>? ']' '{' file:/[^\s{}]+/ '}'
+                        ⇒ AST.Command.Includegraphics(false, attrs ?? [], file)
+
+<includegraphics-attr-list> ::= first:<includegraphics-attr> ( ',' rest:<includegraphics-attr> )*
+                                  ⇒ [first, ...rest]
+
+<includegraphics-attr> ::= 'width' '=' d:<dimen>
+                             ⇒ AST.Command.Includegraphics.Attr.Width(d)
+                         | 'height' '=' d:<dimen>
+                             ⇒ AST.Command.Includegraphics.Attr.Height(d)
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>xyimport</code>、<code>newdir</code>、<code>includegraphics</code>、<code>includegraphicsAttrList</code>、<code>includegraphicsAttr</code></p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>構文</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>\xyimport(w,h)(x,y){…}</code></td><td>画像または TeX のコードを置き、その幅を w 単位、高さを h 単位とする座標系に切り替える。原点は、画像の左下から (x,y) 単位の点（省略すると左下）。つまり画像の左下は (−x,−y)、右上は (w−x,h−y) になる。以降の座標で画像の上の点を指定できる。</td></tr>
+<tr><td class="syn"><code>\newdir{name}{o * o …}</code></td><td>名前 name の部品を定義する。以降、<code>\dir{name}</code> や矢印の形で使える。</td></tr>
+<tr><td class="syn"><code>\includegraphics[width=…,height=…]{file}</code></td><td>画像を置く。<code>width</code> と <code>height</code> は描画の段階で必須。最初の引数 <code>false</code> は切り抜き（<code>*</code> 付きの形）の有無で、パーサーは常に <code>false</code> にする。</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="lex">20. 字句</h2>
+<script type="text/x-grammar">
+<id>                 ::= ~/[^"]+/
+                           -- 二重引用符以外の 1 文字以上
+
+<number>             ::= n:/[+\-]?[0-9]+/
+                           ⇒ parseInt(n)
+
+<nonnegative-number> ::= n:/[0-9]+/
+                           ⇒ parseInt(n)
+
+<factor>             ::= f:/[+\-]?([0-9]+(\.[0-9]*)?|[0-9]*\.[0-9]+)/
+                           ⇒ parseFloat(f)
+
+<unit>               ::= /em|ex|px|pt|pc|in|cm|mm|mu/
+
+<dimen>              ::= f:<factor> u:<unit>
+                           ⇒ f を文字列にしたもの + u（例："1.5pc"）
+
+<loose-dimen>        ::= f:<loose-factor> u:<unit>
+                           ⇒ f を文字列にしたもの + u
+
+<loose-factor>       ::= f:/[0-9] [0-9]*(\.[0-9]*)/
+                           ⇒ parseFloat(f の空白を除いたもの)
+                       | <factor>
+</script>
+<p class="src">実装：<code>XyParser.js</code> の <code>id</code>、<code>number</code>、<code>nonnegativeNumber</code>、<code>factor</code>、<code>unit</code>、<code>dimen</code>、<code>looseDimen</code>、<code>looseFactor</code></p>
+<ul>
+  <li>読み飛ばす空白とコメントは、正規表現 <code>/(\s+|%[^\r\n]*(\r\n|\r|\n)?)+/</code> に合う部分です（<code>XypicConstants.whiteSpaceRegex</code>）。</li>
+  <li><code>&lt;loose-factor&gt;</code> の 1 つ目の選択肢は、<code>3 .5</code> のように数字の間に空白が 1 つ入った書き方を受け付けます（以前の MathJax が <code>3.5mm</code> を <code>3 .5mm</code> に変えてしまうことへの対策）。</li>
+  <li><code>&lt;dimen&gt;</code> の値は数と単位をつなげた文字列で、長さへの換算は描画の段階で行います。</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="model">21. 評価のモデル</h2>
+<p>21〜25 章は、AST が図になるまでの意味を定めます。AST の各ノードを順に評価すると、描画の状態（<code>Env</code>）が書き換わり、図形を表す <code>Shape</code> の木ができます。最後に、その木を SVG の要素にします。処理の流れは <a href="architecture.ja.html#flow">XyJax のしくみ 4 章</a>を参照してください。</p>
+
+<h3>評価の始まり</h3>
+<ul>
+  <li>MathJax が数式の大きさを計算するとき（<code>computeBBox</code>）に、新しい <code>Env</code> と、空の Shape を持つ <code>DrawingContext</code> を作ります。そして AST の根（2 章の開始規則が返したもの）の <code>toShape(context)</code> を呼びます。</li>
+  <li>評価が終わったときの <code>context.shape</code> が、図全体の Shape です。これは一度だけ作り、大きさの計算と描画の両方で使います。</li>
+</ul>
+
+<h3>座標と長さ</h3>
+<ul>
+  <li>内部の長さの単位はすべて em です。<code>3pt</code> などの寸法は、MathJax の <code>length2em</code> で em に換算します。そのため、図の大きさは周りの数式の文字の大きさに比例します。</li>
+  <li>座標は、x が右向き、y が<strong>上向き</strong>です。SVG の座標（y が下向き）には、描くときに符号を反転して直します。</li>
+  <li>図の原点 (0, 0) は、最初の <code>c</code> と <code>p</code> の位置です。座標系の初期値は、原点が (0, 0)、x 方向と y 方向の単位がそれぞれ 1mm です。<code>(1,2)</code> は「原点 + 1 × x 方向の単位 + 2 × y 方向の単位」の点です。</li>
+</ul>
+
+<h3>枠：<code>Frame</code></h3>
+<p><code>c</code> と <code>p</code> は、基準点 (x, y) と、そこから左・右・上・下への広がり l、r、u、d を持つ枠です。枠には 3 種類あります。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>種類</th><th>形</th><th>主に作るもの</th></tr></thead>
+<tbody>
+<tr><td><code>Frame.Point</code></td><td>広がりのない点。</td><td>座標、<code>\dir</code> を置いた後、<code>[.]</code></td></tr>
+<tr><td><code>Frame.Rect</code></td><td>基準点から l、r、u、d だけ広がる長方形。</td><td>数式、<code>\xybox</code>、行列、<code>[]</code></td></tr>
+<tr><td><code>Frame.Ellipse</code></td><td>長方形に内接する楕円。</td><td><code>\cir</code>、<code>[o]</code></td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+  <li>線を引くときは、枠の縁で線を切ります。<code>edgePoint(x, y)</code> は、基準点から点 (x, y) へ向かう半直線と、枠の縁との交点です。点の枠では基準点そのものです。</li>
+  <li>2 つの枠を合わせる <code>combineRect</code> は、両方を覆う最小の長方形を返します。基準点は 1 つ目の枠の基準点です。</li>
+  <li><code>shiftFrame(dx, dy)</code> は、基準点を動かさずに、広がりのほうを (dx, dy) だけずらします（負になった広がりは 0）。修飾子でオブジェクトをずらすときに使います。</li>
+</ul>
+
+<h3>状態：<code>Env</code></h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>名前</th><th>初期値</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td><code>c</code>、<code>p</code></td><td>原点の点</td><td>現在位置と、1 つ前の位置（4 章）。</td></tr>
+<tr><td><code>origin</code>、<code>xBase</code>、<code>yBase</code></td><td>(0,0)、(1mm,0)、(0,1mm)</td><td>座標系。<code>:</code>、<code>::</code>、<code>\xyimport</code> などで変わる。</td></tr>
+<tr><td><code>angle</code></td><td>0</td><td>今の向き（ラジアン）。線や曲線を引くと、その向きになる。<code>\dir</code> などの向きのある部品は、この向きに回して描く。</td></tr>
+<tr><td><code>lastCurve</code></td><td>なし</td><td>直前に引いた直線または曲線。<code>?</code>、ラベル、<code>|</code> の穴あけが参照する。</td></tr>
+<tr><td><code>stack</code>、<code>stackFrames</code></td><td>空</td><td>位置のスタック（<code>@+</code> など）と、<code>@(</code> で退避したスタックの並び。</td></tr>
+<tr><td><code>stateStack</code></td><td>空</td><td><code>\save</code> で退避した <code>Env</code> 全体の並び。<code>\restore</code> で戻す。</td></tr>
+<tr><td><code>savedPosition</code></td><td>空</td><td><code>="id"</code> などで保存したもの（位置、座標、座標系、スタック）。</td></tr>
+<tr><td><code>originalReferencePoint</code></td><td>なし</td><td>直前に置いたオブジェクトボックスが決めた、元の基準点。修飾子 <code>!</code> が使う。</td></tr>
+<tr><td><code>objectmargin</code>、<code>objectwidth</code>、<code>objectheight</code>、<code>labelmargin</code></td><td>3pt、0pt、0pt、2.5pt</td><td>修飾子 <code>+</code>・<code>=</code> の既定の大きさと、ラベルの余白。<code>\xymatrix</code> の <code>@M</code> などで変わる。</td></tr>
+<tr><td><code>xymatrixRow</code>、<code>xymatrixCol</code></td><td>なし</td><td>行列の中で評価している要素の行と列（1 から数える）。<code>[r]</code> などが使う。</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>Env</code> の写し（<code>duplicate</code>）は浅い写しです。ただし <code>savedPosition</code> だけは辞書を写すので、写しの中で保存した名前は元の <code>Env</code> から見えません。</p>
+
+<h3>Shape の積み上げ：<code>DrawingContext</code></h3>
+<p><code>DrawingContext</code> は、<code>Env</code> と、これまでに作った Shape を組にしたものです。オブジェクトを置いたり線を引いたりすると、できた Shape を <code>appendShapeToFront</code> で最前面に加えます。中身は <code>CompositeShape(新しい Shape, それまでの Shape)</code> で、描くときは後ろの Shape から順に描きます。つまり、<strong>後から評価したものほど手前</strong>に描かれます。</p>
+
+<h3>AST ノードのメソッド</h3>
+<p>評価のためのメソッドは、<code>AugmentXyNodes.js</code> が AST のクラスに足しています。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>メソッド</th><th>持つノード</th><th>働き</th></tr></thead>
+<tbody>
+<tr><td><code>toShape(context)</code></td><td><code>PosDecor</code>、<code>Pos.*</code>、<code>Decor</code>、<code>Command.*</code></td><td>状態を書き換え、できた Shape を <code>context</code> に加える。</td></tr>
+<tr><td><code>position(context)</code></td><td><code>Coord.*</code></td><td>座標が表す枠を返す。<code>{…}</code> などは評価の途中で状態も変える。</td></tr>
+<tr><td><code>xy(context)</code>、<code>angle(context)</code></td><td><code>Vector.*</code>、<code>Corner.*</code>、<code>Direction.*</code></td><td>ベクトルの成分（em）や向き（ラジアン）を返す。</td></tr>
+<tr><td><code>toDropShape(context)</code></td><td><code>Object</code>、<code>ObjectBox.*</code></td><td><code>c</code> にオブジェクトを置く（<code>*</code>）。</td></tr>
+<tr><td><code>toConnectShape(context)</code></td><td><code>Object</code>、<code>ObjectBox.*</code></td><td><code>p</code> と <code>c</code> をオブジェクトで結ぶ（<code>**</code>）。</td></tr>
+<tr><td><code>boundingBox(context)</code></td><td><code>Object</code>、<code>ObjectBox</code></td><td>原点に向き 0 で置いたときの Shape の範囲を返す。線に沿って並べるときの間隔に使う。</td></tr>
+<tr><td><code>preprocess</code>、<code>modifyShape</code></td><td><code>Modifier.*</code></td><td>オブジェクトを作る前と後に、状態と Shape を変える（22 章）。</td></tr>
+</tbody>
+</table>
+</div>
+<p>評価の多くは、<code>Env</code> の写しの上で行います。たとえば修飾子付きのオブジェクト、<code>boundingBox</code>、行列の要素の大きさの計測です。写しの上で変えた状態は、その処理が明示的に書き戻したもの以外は元に戻ります。一方、<code>{…}</code> の中は同じ <code>Env</code> の上で評価し、終わった後に <code>p</code> と座標系だけを戻します。そのため、中で変えた <code>angle</code>、<code>lastCurve</code>、スタック、保存した名前と、中で描いた Shape は残ります。</p>
+
+<!-- ============================================================ -->
+<h2 id="objshape">22. オブジェクトから Shape へ</h2>
+
+<h3>置く：<code>*</code></h3>
+<p><code>Object.toDropShape</code> は、修飾子がなければ、オブジェクトボックスの <code>toDropShape</code> をそのまま呼びます。修飾子があれば、次の順に処理します。</p>
+<ol>
+  <li><code>Env</code> を写し、修飾子の <code>preprocess</code> を左から順に呼ぶ。状態を変えるのは、方向の修飾子（<code>angle</code> を変える）と <code>[=name]</code>（名前を登録する）だけ。</li>
+  <li>その写しの上で、オブジェクトボックスを <code>c</code> に置く。これでオブジェクトの Shape と枠が決まる。</li>
+  <li><code>Env</code> をもう一度写して <code>angle</code> を元に戻し、<code>c</code> をオブジェクトの枠にする。そして修飾子の <code>modifyShape</code> を<strong>左から順に</strong>適用する。各修飾子は、Shape を包み直したり、枠を変えたりする。</li>
+  <li>できた Shape を最前面に加える。新しい <code>c</code> は、最後の枠の基準点を、元の <code>c</code> の基準点に合わせたもの。</li>
+</ol>
+<div class="table-wrap">
+<table>
+<thead><tr><th>修飾子</th><th>Shape</th><th>枠</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>!v</code></td><td><code>TranslateShape</code> で −v だけ動かす。</td><td><code>shiftFrame(−v)</code>（点の枠は変わらない）。</td></tr>
+<tr><td class="syn"><code>!</code></td><td>元の基準点が <code>c</code> に来るように <code>TranslateShape</code> で動かす。</td><td>同じだけ <code>shiftFrame</code>。</td></tr>
+<tr><td class="syn"><code>[l]</code>・<code>[r]</code>・<code>[u]</code>・<code>[d]</code>・<code>[c]</code></td><td><code>TranslateShape</code> で動かす（12 章の基準点の規則）。</td><td>同じだけ <code>shiftFrame</code>。</td></tr>
+<tr><td class="syn"><code>[.]</code>・<code>[]</code>・<code>[o]</code></td><td>変えない。</td><td>点・長方形・楕円に変える（<code>[]</code> と <code>[o]</code> は広がりをそのまま使う）。</td></tr>
+<tr><td class="syn"><code>+</code>・<code>-</code>・<code>=</code>・<code>+=</code>・<code>-=</code></td><td>変えない。</td><td>広げる・狭める・大きさを決める。<code>+v</code> は各辺に v の半分ずつ足す。</td></tr>
+<tr><td class="syn"><code>[F…]</code></td><td><code>CompositeShape(オブジェクト, 枠の Shape)</code>。枠はオブジェクトの<strong>背面</strong>に描く。枠の Shape は、その時点の枠に <code>\frm</code> と同じ規則で作る（枠が楕円なら楕円）。</td><td>変えない。</td></tr>
+<tr><td class="syn"><code>[red]</code> など</td><td>残りの修飾子を適用した後の Shape 全体を、<code>ChangeColorShape</code> で包む。</td><td>変えない。</td></tr>
+<tr><td class="syn"><code>i</code></td><td>残りの修飾子を適用した後、Shape を捨てる（何も描かない）。</td><td>そのまま残る。</td></tr>
+<tr><td class="syn"><code>r</code>、<code>v(1,1)</code> など</td><td>変えない。</td><td>変えない（<code>angle</code> を変える）。</td></tr>
+</tbody>
+</table>
+</div>
+<p>色の修飾子は残りの修飾子の<strong>後</strong>で包むので、並びのどこに書いても、オブジェクトと <code>[F…]</code> の枠の全体を包みます。ただし色が効くのは線の色（<code>stroke</code>）と数式の色だけで、<code>[F…]</code> の枠の線などは別の色の規則に従います（<a href="#output">25 章</a>）。</p>
+
+<h3>オブジェクトボックスごとの Shape</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>オブジェクトボックス</th><th>置いたときの Shape</th><th>置いた後の <code>c</code></th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>{A}</code>、<code>\txt{…}</code>、<code>\mathrm{A}</code></td><td><code>TextShape</code>。数式を、その枠の中心が <code>c</code> の基準点に来るように置く。</td><td>数式の大きさに四方 0.2em の余白を足した長方形（基準点は中心）。元の基準点は、中心の真下のベースライン上の点（<code>\txt</code> では中心）。</td></tr>
+<tr><td class="syn"><code>\dir{…}</code>、<code>@{…}</code></td><td><code>ArrowheadShape</code> の一種（<a href="#shape">24 章</a>）を、<code>c</code> に <code>angle</code> の向きで置く。<code>\newdir</code> で定義した名前なら、定義したオブジェクトを <code>\composite</code> と同じように置く。</td><td>点。ただし <code>\dir2{&gt;}</code> などの二重・三重の矢じり（<code>&gt;</code>、<code>&lt;</code>、<code>&gt;&gt;</code>、<code>&lt;&lt;</code> の variant <code>2</code>・<code>3</code>）は、矢じりの大きさの円。<code>\newdir</code> の名前では、<code>\composite</code> と同じ長方形。</td></tr>
+<tr><td class="syn"><code>\cir&lt;r&gt;{…}</code></td><td>円弧なら <code>CircleSegmentShape</code>、円なら <code>FullCircleShape</code>。</td><td>半径 r の円。</td></tr>
+<tr><td class="syn"><code>\frm{…}</code></td><td>今の <code>c</code> の枠に合わせた枠の Shape（下の表）。</td><td>変えない。</td></tr>
+<tr><td class="syn"><code>\xybox{…}</code></td><td>新しい <code>Env</code> で中身を評価し、できた Shape を <code>TranslateShape</code> で <code>c</code> へ動かす。</td><td>中身の Shape と、中身の原点を覆う長方形（基準点は中身の原点）。</td></tr>
+<tr><td class="syn"><code>\xymatrix{…}</code></td><td>行列の Shape（<a href="#cmdshape">23 章</a>）。</td><td>行列全体の長方形。</td></tr>
+<tr><td class="syn"><code>\composite{…}</code></td><td>各オブジェクトを同じ <code>c</code> に置いた Shape を重ねたもの。後のものほど手前。</td><td>元の <code>c</code>、各オブジェクトの枠、各 Shape の範囲の基準点を覆う長方形（基準点は元の <code>c</code>）。</td></tr>
+<tr><td class="syn"><code>\object …</code></td><td>中のオブジェクトの Shape。</td><td>中のオブジェクトと同じ。元の基準点は、その枠の基準点になる。</td></tr>
+<tr><td class="syn"><code>\crv{…}</code></td><td>なし。</td><td>変えない。</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+  <li><code>\txt&lt;width&gt;</code> の width は、描画では使いません（<a href="#issues">26 章</a>の 7）。</li>
+  <li>行列の空の要素は <code>ObjectBox.Empty</code> になり、Shape はなく、<code>c</code> は点になります。</li>
+</ul>
+
+<h3>枠の Shape：<code>\frm</code> と <code>[F…]</code></h3>
+<p>枠の Shape は、その時点の <code>c</code> の枠（基準点 x, y と広がり l, r, u, d）から作ります。radius を省略したとき、角の丸みは 0、影の深さは thickness の半分、円と楕円の半径は枠の幅と高さの半分です。枠が楕円のとき、<code>*</code> と <code>**</code> は楕円で描きます。<code>[F…]</code> では、さらに <code>-</code>、<code>=</code>、<code>.</code>、<code>--</code>、<code>==</code> も楕円で描きます。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>main</th><th>Shape</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>-</code>、<code>=</code>、<code>.</code>、<code>--</code>、<code>==</code></td><td><code>RectangleShape</code>。<code>=</code> と <code>==</code> は二重、<code>.</code> は点線、<code>--</code> と <code>==</code> は破線（長さ 3 × thickness）。角の丸みは radius。</td></tr>
+<tr><td class="syn"><code>o-</code></td><td>角を lineElementLength（5pt）だけ丸めた破線の <code>RectangleShape</code>。</td></tr>
+<tr><td class="syn"><code>o</code>、<code>oo</code>、<code>.o</code>、<code>-o</code></td><td>枠の中心を中心とする円の <code>EllipseShape</code>。<code>oo</code> は二重、<code>.o</code> は点線、<code>-o</code> は破線。半径は radius の x 成分。</td></tr>
+<tr><td class="syn"><code>e</code>、<code>ee</code>、<code>.e</code>、<code>-e</code></td><td>楕円の <code>EllipseShape</code>。半径は radius の x、y 成分。</td></tr>
+<tr><td class="syn"><code>,</code>、<code>-,</code></td><td>右下の影 <code>BoxShadeShape</code>（深さは radius）。<code>-,</code> は長方形と影。</td></tr>
+<tr><td class="syn"><code>*</code>、<code>**</code></td><td>塗りつぶした長方形（枠が楕円なら楕円）。<code>*</code> は線を描かず、<code>**</code> は線も描く。</td></tr>
+<tr><td class="syn"><code>\{</code>、<code>\}</code>、<code>^\{</code>、<code>_\{</code> など</td><td>波括弧 <code>LeftBrace</code> を、枠の左・右・上・下の辺に沿って、回して置く。</td></tr>
+<tr><td class="syn"><code>(</code>、<code>)</code>、<code>^(</code>、<code>_(</code> など</td><td>丸括弧 <code>LeftParenthesis</code> を、同じように置く。</td></tr>
+</tbody>
+</table>
+</div>
+<p>どの main にも合わないときは、何も描きません。</p>
+
+<h3>結ぶ：<code>**</code></h3>
+<p><code>Object.toConnectShape</code> の修飾子の扱いは、置く場合と同じです。ただし、結んだ後の <code>angle</code> と <code>lastCurve</code> は元の <code>Env</code> に書き戻します。結び方は、オブジェクトボックスの種類で決まります。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>オブジェクトボックス</th><th>結んだときの Shape</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>\dir{…}</code></td><td><code>p</code> の枠の縁から <code>c</code> の枠の縁までの直線の <code>LineShape</code>。描き方は下の表。</td></tr>
+<tr><td class="syn"><code>\crv{…}</code></td><td>曲線の <code>CurveShape</code>（11 章）。描き方は下の表と同じで、曲線に沿って描く。</td></tr>
+<tr><td class="syn"><code>\frm{…}</code></td><td><code>p</code> と <code>c</code> の両方を覆う長方形に合わせた枠の Shape。</td></tr>
+<tr><td class="syn"><code>\cir{…}</code></td><td>なし。</td></tr>
+<tr><td class="syn">その他（<code>{A}</code> など）</td><td>直線に沿って、オブジェクトを等間隔に繰り返し置く。</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+  <li>直線は、<code>p</code> の <code>edgePoint</code>（<code>c</code> の方向）から、<code>c</code> の <code>edgePoint</code>（<code>p</code> の方向）までです。2 点が一致すれば何も描かず、<code>angle</code> を 0、<code>lastCurve</code> をなしにします。</li>
+  <li>引いた後、<code>angle</code> は線の向きになり、<code>lastCurve</code> はその線（と、その Shape）になります。修飾子がなければ <code>c</code> と <code>p</code> は変わりません（修飾子があると、<code>c</code> の枠は修飾子を適用した後のものになる）。</li>
+  <li>線を描けなかったとき（長さが 3 × thickness 未満の <code>--</code>、部品が 1 個も収まらない、部品の範囲がない <code>**{}</code> など）は、2 点が一致したときと同じく、<code>angle</code> を 0、<code>lastCurve</code> をなしにします。</li>
+  <li>曲線では、Shape は切る前の曲線全体を持ち、枠の中に入る両端の部分を「穴」として除いて描きます。</li>
+</ul>
+<div class="table-wrap">
+<table>
+<thead><tr><th><code>\dir</code> の main</th><th>線の描き方</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>-</code></td><td>実線。variant <code>2</code> は thickness（0.15em）離れた 2 本、<code>3</code> は thickness 間隔の 3 本。</td></tr>
+<tr><td class="syn"><code>=</code></td><td><code>\dir2{-}</code> と同じ。</td></tr>
+<tr><td class="syn"><code>.</code>、<code>..</code></td><td>点線。variant は実線と同じ。</td></tr>
+<tr><td class="syn"><code>:</code>、<code>::</code></td><td><code>\dir2{.}</code> と同じ。</td></tr>
+<tr><td class="syn"><code>--</code></td><td>破線（線と隙間がそれぞれ 3 × thickness）。線の長さが 3 × thickness より短いと描かない。</td></tr>
+<tr><td class="syn"><code>==</code></td><td><code>\dir2{--}</code> と同じ。</td></tr>
+<tr><td class="syn"><code>~</code>、<code>~~</code></td><td>波線（1 周期が 4 × thickness）と、途切れた波線。</td></tr>
+<tr><td class="syn">空</td><td>描かない。<code>angle</code> と <code>lastCurve</code> だけを設定する。</td></tr>
+<tr><td class="syn">その他（<code>&gt;</code> など）</td><td>その部品を、線に沿って等間隔に繰り返し置く。</td></tr>
+</tbody>
+</table>
+</div>
+<p>繰り返し置く場合、間隔は部品の幅（<code>boundingBox</code> の l + r）で、線に収まる個数を、線の中央に寄せて並べます。1 個も収まらなければ何も描きません。</p>
+
+<!-- ============================================================ -->
+<h2 id="cmdshape">23. 命令から Shape へ</h2>
+<p><code>\save</code>、<code>\restore</code>、<code>\POS</code>、<code>\drop</code>、<code>\connect</code> などの命令の働きは 14 章のとおりで、Shape は前の章の規則で作ります。この章では、Shape の作り方に独自の規則がある命令を説明します。</p>
+
+<h3><code>\ar</code></h3>
+<ol>
+  <li><code>c</code>、<code>p</code>、座標系を退避し、経路の設定（前後の動作とラベルの並び）を空にする。矢印の部品の既定値は、尾が空、軸が <code>-</code>、頭が <code>&gt;</code>。</li>
+  <li>矢印の形（15 章）を左から順に適用する。どれも <code>Env</code> の設定を変えるだけで、Shape は作らない。曲線の形（<code>@/…/</code>、<code>@(…)</code>、<code>@`{…}</code>）は、その時点の軸の部品を使う「前の動作」を作る。</li>
+  <li>曲線の形がなければ、前の動作を「軸の部品で結ぶ（<code>**</code>）」にする。</li>
+  <li>尾をラベル <code>|&lt;&gt;(0)</code> として最初の区間に、頭をラベル <code>|&lt;&gt;(1)</code> として最後の区間に加える。</li>
+  <li>経路（16 章）を評価する。</li>
+  <li><code>c</code>、<code>p</code>、座標系を元に戻す。<code>angle</code> と <code>lastCurve</code> は戻さない。</li>
+</ol>
+<p>1 区間の <code>\ar[r]^a</code> では、後ろから順に、軸、尾、頭、矢印の形で書いたラベル、経路に書いたラベル（<code>^a</code>）の Shape ができます。</p>
+<ul>
+  <li><strong>軸</strong>：<code>p</code> と <code>c</code> を結ぶ（22 章）。直線は両端の枠で切り、曲線は両端を穴で除く。</li>
+  <li><strong>尾と頭</strong>：<code>&lt;&gt;</code> の場所なので、切った後の線の始点と終点に、その点での線の向きで置く。軸を描けなかった（2 点が一致する、部品が 1 個も収まらないなど）ときは <code>lastCurve</code> がなくなり、場所を評価できない。このとき尾・頭・ラベルは、区間の終点 <code>c</code> に向き 0 で置かれ、穴はあかない。</li>
+  <li>尾と頭も <code>|</code> のラベルなので、線に穴をあけます。枠を持つ部品（二重・三重の矢じり）では、その円の中の多重線が消えます。</li>
+</ul>
+
+<h3><code>\PATH</code> の区間</h3>
+<ul>
+  <li>区間ごとに、<code>p</code> を今の <code>c</code> にしてから、区間の位置を評価して <code>c</code> にする。区間の <code>&lt;dimen&gt;</code>（例 <code>'[r]&lt;2pt&gt;</code>）や <code>\ar</code> の <code>@&lt;dimen&gt;</code> でずらす設定があれば、<code>p</code> と <code>c</code> を線の左側へずらす。この設定は後の区間にも引き継がれる。</li>
+  <li>まっすぐな区間（<code>'</code>、最後の区間）は、前の動作、区間ごとのラベル、後の動作、区間に書いたラベルの順に評価する。</li>
+  <li>曲がる区間（<code>`</code>）は、曲がり角の円弧を <code>CircleSegmentShape</code> で先に（背面に）加え、<code>c</code> を円弧の始点にして前の動作とラベルを評価し、次に <code>c</code> を円弧の終点にして後の動作を評価する。円弧は <code>lastCurve</code> にならない。</li>
+  <li><code>\PATH</code> は前の動作の既定値を持たないので、<code>~={…}</code> を書かなければ何も結ばない。ただし曲がる区間の円弧は常に描く。</li>
+</ul>
+
+<h3>ラベル</h3>
+<ol>
+  <li>場所（7 章）を評価して、<code>lastCurve</code> の上の点 c₀ とパラメーター t を求める。</li>
+  <li><code>^</code> と <code>_</code>：線の向き（t での接線）から左（<code>^</code>）または右（<code>_</code>）へ 90° 回した向き n を求める。ラベルのオブジェクトを c₀ に置いた後、その範囲の角のうち最も線に近いものが、n の向きに labelmargin だけ離れるように、<code>TranslateShape</code> で n の向きへ動かす。labelmargin が 0 なら動かさない。<code>lastCurve</code> がなければ、ラベルは今の <code>c</code> を基準に置き、<code>^</code> も <code>_</code> も <code>p</code> から <code>c</code> への向きの左側になる。オブジェクトの範囲がなければ、ラベルは描かない。</li>
+  <li><code>|</code>：ラベルを c₀ にそのまま置き、置いた後の <code>c</code> の枠で線に穴をあける。直線では、線のうち枠の内側にあるすべての部分を除く。曲線では、t を含む部分だけを除く。枠が点なら穴はあかない。</li>
+  <li>置いた後の <code>c</code> は、ラベルの枠（動かした後）です。<code>="name"</code> があれば、その枠を保存する。</li>
+</ol>
+<p>穴は描くときに線を切るだけで、Shape の範囲（<code>getBoundingBox</code>）は変えません。</p>
+
+<h3><code>\xymatrix</code></h3>
+<p>行列は、要素の大きさを測り、配置を決め、要素を描いてから装飾を実行する、の順に処理します。</p>
+<ol>
+  <li><strong>設定</strong>：<code>Env</code> を写し、行と列の間隔（どちらも既定は 2pc）などの設定（17 章の <code>@R</code>、<code>@C</code>、<code>@M</code>、<code>@!</code> など）を書いた順に適用する。</li>
+  <li><strong>大きさの計測</strong>：要素ごとに、設定済みの <code>Env</code> をさらに写し、原点に向き 0 で要素のオブジェクトを置いて、枠を求める。<code>@!=…</code>、<code>@!R=…</code>、<code>@!C=…</code> で大きさを指定した場合は、配置に使う枠だけをその大きさにする（矢印を切る枠は、実際の大きさのまま）。<code>@W</code>、<code>@H</code> は、要素に付ける修飾子（下記）を通して、実際の枠の大きさを変える。</li>
+  <li><strong>配置</strong>：行の上下の広がりは、その行の要素の最大値、列の左右の広がりは、その列の要素の最大値。行と列の間隔は、要素の<strong>中心の間ではなく、縁の間</strong>の距離。<code>@!</code> で大きさをそろえると、すべての行（列）の最大値を使う。1 行 1 列目の要素の基準点は、行列を置いた <code>c</code> の基準点。</li>
+  <li><strong>向き</strong>：<code>@</code> で向きを指定すると、各要素の位置を、図の原点 (0, 0) のまわりに回す。要素の形と枠は回さない。行と列の広がりは、回した軸の向きで測った枠の縁までの距離にする。</li>
+  <li><strong>位置の保存</strong>：すべての要素の位置を、<code>"行,列"</code> と <code>"prefix行,列"</code> の名前で保存する。装飾を実行する前に保存するので、どの要素の装飾からも、前後のすべての要素を参照できる。</li>
+  <li><strong>描画</strong>：行ごとに左から、要素の Shape を <code>TranslateShape</code> でその位置へ動かして加え、<code>c</code> をその要素の枠にして、要素の装飾（<code>\ar</code> など）を実行する。後の要素ほど手前に描くので、後の要素のオブジェクトは、前の要素の矢印を覆う。</li>
+</ol>
+<ul>
+  <li>普通の要素は、修飾子 <code>+&lt;objectmargin&gt;</code>（各辺に objectmargin の半分）、<code>+=&lt;objectmargin + objectwidth, objectmargin + objectheight&gt;</code>、その要素の <code>**</code> の修飾子、<code>@*</code> の修飾子の順に適用して置く（<code>**{…}</code> や <code>@*</code> を複数書くと、まとまりの順は書いた順の逆になる）。空の要素も同じ修飾子を持つので、大きさがある。<code>*o pos</code> の形の要素には、どれも適用しない。</li>
+  <li>装飾の評価では、要素ごとに戻すのは <code>c</code> と行・列の番号だけです。<code>p</code>、<code>lastCurve</code>、スタックなどは、前の要素の装飾が残したものを引き継ぎます。</li>
+  <li>行列の後の <code>c</code> は、行列を置いた <code>c</code> の基準点を基準点とし、全体を覆う長方形です。向きを指定したときも、回す前の配置から求めます。</li>
+  <li>行列の中で保存した名前（要素の位置を含む）は、行列の外の <code>Env</code> にも残ります。</li>
+</ul>
+
+<h3>2-cell</h3>
+<p>行列の要素の装飾として評価します（行と列の番号がなければエラー）。始点 s は今の要素の枠、終点 e は hops でたどった要素の枠です。s と e の基準点の中点を m、s から e への向きを左へ 90° 回した単位ベクトルを n、曲がり具合を k とします。k の既定値と、各部の位置は次のとおりです（L は lineElementLength = 5pt）。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th><code>\rtwocell</code> など</th><th><code>\ruppertwocell</code> など</th><th><code>\rlowertwocell</code> など</th><th><code>\rcompositemap</code> など</th></tr></thead>
+<tbody>
+<tr><td>k の既定値</td><td>3.5L</td><td>7L</td><td>−7L</td><td>3.5L</td></tr>
+<tr><td>上の辺</td><td>制御点 m + k·n の 2 次ベジェ曲線</td><td>同左</td><td>描かない</td><td>s から頂点 m + k·n への直線</td></tr>
+<tr><td>下の辺</td><td>制御点 m − k·n の 2 次ベジェ曲線</td><td>描かない</td><td>制御点 m + k·n の 2 次ベジェ曲線</td><td>頂点から e への直線</td></tr>
+<tr><td>2-cell の矢印の位置</td><td>m</td><td>m + 0.25k·n</td><td>m + 0.25k·n</td><td>m</td></tr>
+</tbody>
+</table>
+</div>
+<ul>
+  <li>曲線は両端を枠で切ります。切れなかった辺では、ラベル、頭、尾、印を置きません。描かない辺は、Shape を作らず <code>lastCurve</code> だけを直線にします（その辺のラベルは置くが、頭と尾は置かない）。合成写像の頂点には半径 0.5L の円の枠があり、2 本の直線はそこで切れます。合成写像の直線は常に実線で、<code>~^{…}</code> などの指定を無視します。</li>
+  <li>辺のラベルは、辺の中点から、曲線の外側へ L（<code>&lt;n&gt;</code> を付けると n·L）離した点に置きます。合成写像では、<code>^</code> のラベルが頂点から e への直線（表の「下の辺」）に、<code>_</code> のラベルが s から頂点への直線に付きます。</li>
+  <li>辺の頭と尾は、切った後の曲線の端に、その点の接線の向きで置きます。既定では頭が <code>\dir{&gt;}</code>、尾が空です。<code>~!</code> を付けると、曲線の中点に <code>\dir{|}</code> を置きます。</li>
+  <li>2-cell の矢印は、上の辺から下の辺へ向かう向きで <code>\dir{=&gt;}</code> を置き、そのラベルを矢印の左へ L 離して置きます（18 章の <code>^</code>、<code>=</code> などの指定で変わる）。</li>
+  <li>Shape は、後ろから順に、上の辺、そのラベル、その頭・尾・印、下の辺、そのラベル、その頭・尾・印、2-cell の矢印、そのラベルです。全体を 1 つにまとめて最前面に加えます。</li>
+</ul>
+
+<h3><code>\xyimport</code></h3>
+<ul>
+  <li>中身（数式または <code>\includegraphics</code>）を今の <code>c</code> に置き、その幅 W と高さ H を求めます。<code>\includegraphics</code> では、width と height の指定が W と H です。</li>
+  <li>新しい <code>c</code> は、基準点はそのままで、広がりを l = W·x₀/w、r = W·(w − x₀)/w、d = H·y₀/h、u = H·(h − y₀)/h にした長方形です。中身の Shape は、この長方形にぴったり重なるように <code>TranslateShape</code> で動かします。画像は <code>ImageShape</code> で、縦横比を保たずにこの長方形に合わせて描きます。</li>
+  <li>座標系の x 方向の単位を (W/w, 0)、y 方向の単位を (0, H/h) にします。原点は変えません。</li>
+</ul>
+
+<h3><code>\newdir</code></h3>
+<ul>
+  <li><code>\newdir</code> の MathML ノードは、MathJax がそのノードを扱う時点で、名前とオブジェクトをページ全体で共有する表に登録します。登録は消えず、同じ名前で登録し直すと上書きします。</li>
+  <li><code>\dir{name}</code> は、組み込みの main に合わないときだけ、この表を引きます。そのため組み込みの名前は定義し直せません。variant は無視します。</li>
+  <li>定義した部品を置くと、<code>\composite</code> と同じように、各オブジェクトを同じ <code>c</code> に今の <code>angle</code> で置きます。</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="shape">24. Shape</h2>
+<p>Shape は、描く図形を表すオブジェクトです。作った後に変わるのは、<code>LineShape</code> と <code>CurveShape</code> の穴（下記）だけです。どの Shape も次の 2 つのメソッドを持ちます。</p>
+<ul>
+  <li><code>draw(svg)</code>：SVG の要素を作って、<code>svg</code>（描画先のグループ）に加える。</li>
+  <li><code>getBoundingBox()</code>：描く範囲を表す <code>Frame</code> を返す。範囲がなければ <code>undefined</code>。図全体の大きさや、オブジェクトの間隔の計算に使う。</li>
+</ul>
+<p>Shape の座標は em で、y は上向きです。<code>draw</code> は SVG の座標（px、y は下向き）に直して要素を作ります。</p>
+
+<h3>組み立てるための Shape</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Shape</th><th>描くもの</th><th>範囲</th></tr></thead>
+<tbody>
+<tr><td><code>NoneShape</code></td><td>何も描かない（<code>Shape.none</code>）。</td><td>なし</td></tr>
+<tr><td><code>InvisibleBoxShape(bbox)</code></td><td>何も描かない。</td><td>bbox</td></tr>
+<tr><td><code>CompositeShape(前, 後)</code></td><td>後、前の順に描く。</td><td>両方を覆う長方形</td></tr>
+<tr><td><code>TranslateShape(dx, dy, s)</code></td><td><code>translate</code> した <code>&lt;g&gt;</code> の中に s を描く。</td><td>s の範囲を動かしたもの</td></tr>
+<tr><td><code>ChangeColorShape(color, s)</code></td><td><code>stroke="color"</code> の <code>&lt;g&gt;</code> の中に s を描く。</td><td>s の範囲</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>図形の Shape</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Shape</th><th>SVG の要素</th><th>範囲</th></tr></thead>
+<tbody>
+<tr><td><code>TextShape(c, math)</code></td><td>数式（MathJax が描いたもの。<a href="#output">25 章</a>）。</td><td>数式の大きさに四方 0.2em を足し、中心を c に合わせた長方形</td></tr>
+<tr><td><code>ImageShape(c, url)</code></td><td><code>&lt;image&gt;</code>（縦横比を保たずに c の枠に合わせる）。</td><td>c</td></tr>
+<tr><td><code>LineShape</code></td><td>直線。描き方は 22 章の表。<code>&lt;line&gt;</code>、波線は <code>&lt;path&gt;</code>、部品の繰り返しはその Shape。</td><td>線を、線と垂直に多重線や部品の半分の幅だけ太らせた範囲</td></tr>
+<tr><td><code>CurveShape</code></td><td>曲線。<code>&lt;path&gt;</code> のベジェ曲線、多重線は平行な曲線を近似したもの、部品の繰り返しはその Shape。</td><td>LineShape と同じ考え方</td></tr>
+<tr><td><code>FullCircleShape</code></td><td><code>&lt;circle&gt;</code></td><td>円</td></tr>
+<tr><td><code>CircleSegmentShape</code></td><td><code>&lt;path&gt;</code> の円弧（<code>A</code> コマンド）</td><td>円全体</td></tr>
+<tr><td><code>RectangleShape</code></td><td><code>&lt;rect&gt;</code>（二重なら thickness だけ内側にもう 1 つ）</td><td>長方形</td></tr>
+<tr><td><code>EllipseShape</code></td><td><code>&lt;ellipse&gt;</code>（二重なら thickness だけ内側にもう 1 つ）</td><td>楕円を囲む長方形</td></tr>
+<tr><td><code>BoxShadeShape</code></td><td>右と下の影の <code>&lt;path&gt;</code>（塗りつぶし）</td><td>長方形と影</td></tr>
+<tr><td><code>LeftBrace</code>、<code>LeftParenthesis</code></td><td>塗りつぶした <code>&lt;path&gt;</code> の波括弧・丸括弧を回して置く。高さに合わせて中央を伸ばす。</td><td>回した長方形</td></tr>
+<tr><td><code>ArrowheadShape</code> の各クラス</td><td>部品の形の <code>&lt;path&gt;</code> や <code>&lt;line&gt;</code> を、<code>translate</code> と <code>rotate</code> の <code>&lt;g&gt;</code> の中に描く。</td><td>部品の箱を angle だけ回した範囲</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>LineShape</code> と <code>CurveShape</code> は、穴（線のパラメーター t の区間）の並びを持ちます。描くときは、0〜1 から穴を除いた各区間だけを描きます。穴を足すのは、曲線の両端を枠で切るときと、<code>|</code> のラベルで線を切るときです。範囲（<code>getBoundingBox</code>）は穴を考えません。</p>
+
+<h3><code>\dir</code> の部品</h3>
+<p><code>\dir</code> を置いたときの Shape は、main と variant で決まる <code>ArrowheadShape</code> の子クラスです。部品は、<code>c</code> を原点として、x 軸の正の向きが <code>angle</code> になるように描きます。矢じり <code>&gt;</code> は、先端が原点で、後ろ（負の x）に広がります。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>main</th><th>Shape（variant ごと）</th></tr></thead>
+<tbody>
+<tr><td class="syn"><code>&gt;</code>、<code>&lt;</code></td><td><code>GT</code>／<code>LT</code>、<code>^</code> は <code>UpperGT</code> など、<code>_</code> は <code>LowerGT</code> など、<code>2</code>・<code>3</code> は <code>GT2</code>・<code>GT3</code> など</td></tr>
+<tr><td class="syn"><code>&gt;&gt;</code>、<code>&lt;&lt;</code>、<code>||</code>、<code>|-</code>、<code>|</code></td><td><code>GTGT</code>、<code>LTLT</code>、<code>ColumnColumn</code>、<code>ColumnLine</code>、<code>Column</code>。variant <code>^</code>、<code>_</code>、<code>2</code>、<code>3</code> は上と同じ規則</td></tr>
+<tr><td class="syn"><code>(</code>、<code>)</code></td><td><code>LParen</code>、<code>RParen</code>（<code>^</code>、<code>_</code> あり）</td></tr>
+<tr><td class="syn"><code>`</code>、<code>'</code></td><td><code>UpperBackquote</code>、<code>UpperQuote</code>（<code>_</code> は <code>Lower…</code>）</td></tr>
+<tr><td class="syn"><code>-</code>、<code>--</code></td><td><code>Line</code>（長さ lineElementLength の線分。<code>2</code>・<code>3</code> は多重線）</td></tr>
+<tr><td class="syn"><code>=</code>、<code>==</code></td><td><code>Line2</code></td></tr>
+<tr><td class="syn"><code>.</code>、<code>..</code>、<code>:</code>、<code>::</code></td><td><code>Dot</code>（<code>2</code>・<code>3</code> あり）、<code>Dot2</code></td></tr>
+<tr><td class="syn"><code>~</code>、<code>~~</code></td><td><code>Tilde</code>（<code>2</code>・<code>3</code> あり）</td></tr>
+<tr><td class="syn"><code>*</code>、<code>o</code></td><td><code>Asterisk</code>、<code>O</code>（向きを無視して描く）</td></tr>
+<tr><td class="syn"><code>+</code>、<code>x</code>、<code>/</code>、<code>//</code></td><td><code>Plus</code>、<code>X</code>、<code>Slash</code>、<code>SlashSlash</code></td></tr>
+<tr><td class="syn"><code>&gt;|</code>、<code>&gt;&gt;|</code>、<code>|&lt;</code>、<code>|&lt;&lt;</code>、<code>=&gt;</code></td><td><code>GTColumn</code>、<code>GTGTColumn</code>、<code>ColumnLT</code>、<code>ColumnLTLT</code>、<code>LineGT2</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>表のクラス名は、末尾の <code>ArrowheadShape</code> を省いたものです。どれにも合わず、<code>\newdir</code> でも定義されていない main はエラーになります。<code>\dir{-}</code> は、置くと長さ 5pt の線分、結ぶと直線になるように、同じ部品でも置くか結ぶかで Shape が違います。</p>
+
+<!-- ============================================================ -->
+<h2 id="output">25. 出力</h2>
+
+<h3>大きさ</h3>
+<p>MathJax が数式の大きさを計算するとき（<code>computeBBox</code>）に、Shape の木を作り、その範囲から <code>AST.xypic</code> ノードの大きさを決めます。</p>
+<ul>
+  <li>範囲は、図全体の Shape の範囲を、図の原点 (0, 0) を含むように広げたものです。原点から左・右・上・下への広がりを l、r、u、d とします。</li>
+  <li>MathJax に返す大きさは、幅 l + r + 0.4em、高さ u + 0.4em、深さ d です。</li>
+  <li>描く範囲は、四方に 0.2em の余白を足した (l + r + 0.4em) × (u + d + 0.4em) の長方形です。図の原点は、数式の軸（分数の線の高さ）に置きます。そのため、描く範囲は MathJax に返した大きさから、軸の高さの分だけ上にずれます。</li>
+</ul>
+
+<h3>描画</h3>
+<ul>
+  <li>SVG 出力では、MathJax の SVG の中に <code>&lt;g&gt;</code> を作り、そこに Shape を描きます。CHTML 出力では、HTML の中に <code>&lt;svg&gt;</code> 要素を作り、そこに描きます。どちらも Shape の描き方は同じです。</li>
+  <li>描画の根の <code>&lt;g&gt;</code> の属性は、<code>fill="none"</code>、<code>stroke="black"</code>、<code>stroke-linecap="round"</code>、線の太さ 0.04em です。</li>
+  <li>数式（<code>TextShape</code>）は、子の MathML ノードを MathJax が描いたものを、SVG 出力では <code>&lt;g&gt;</code>、CHTML 出力では <code>mjx-xypic-object</code> 要素に入れ、計算した位置に置きます。数式の大きさは、描く前に MathJax の大きさの計算結果から求めます。</li>
+</ul>
+
+<h3>色</h3>
+<p>色は Shape の種類ごとに次のように決まります。<code>currentColor</code> は、ページの CSS の文字色です。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>対象</th><th>色指定なし</th><th><code>[red]</code> などの修飾子</th></tr></thead>
+<tbody>
+<tr><td>線、曲線、<code>\dir</code> の部品、<code>\cir</code></td><td>黒</td><td>その色</td></tr>
+<tr><td>数式</td><td>黒</td><td>その色</td></tr>
+<tr><td><code>\frm</code> と <code>[F…]</code> の枠の線、塗りつぶし、影、かっこ、<code>\dir{*}</code> の塗り、曲線の二重・三重の点線（点を塗りつぶした円で描く）</td><td><code>currentColor</code></td><td>変わらない。<code>[F-:red]</code> のように枠の色を指定したときだけ、その色になる</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>寸法の定数</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>名前</th><th>値</th><th>使う場所</th></tr></thead>
+<tbody>
+<tr><td>線の太さ</td><td>0.04em</td><td>すべての線</td></tr>
+<tr><td>thickness</td><td>0.15em</td><td>多重線の間隔、破線と波線の長さの単位、点線の間隔</td></tr>
+<tr><td>lineElementLength</td><td>5pt</td><td><code>\dir{-}</code> を置いたときの長さ、<code>[Fo-]</code> の角の丸み</td></tr>
+<tr><td>jot</td><td>3pt</td><td>place の <code>&lt;</code>・<code>&gt;</code> を重ねたときのずらし幅（7 章）</td></tr>
+<tr><td>objectmargin</td><td>3pt</td><td>修飾子 <code>+</code>、<code>-</code> の既定値、行列の要素の余白</td></tr>
+<tr><td>labelmargin</td><td>2.5pt</td><td>ラベルと線の間隔</td></tr>
+<tr><td>turnradius</td><td>10pt</td><td><code>\PATH</code> の曲がり角の半径の既定値</td></tr>
+</tbody>
+</table>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="issues">26. 仕様上の注意点</h2>
+<p>XyJax 4.0.4 の仕様として、構文は受け付けるが、描画に反映されないか、他の章の説明から予想しにくい動作をするものです。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>#</th><th>構文</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>角 <code>P</code></td><td><code>p</code> の方向ではなく、<code>p</code> と反対側の辺の点になります（例：<code>p</code> が右にあると、<code>c</code> の左の辺の点になる）。実装は <code>Frames.js</code> の <code>proportionalEdgePoint</code>。</td></tr>
+<tr><td>2</td><td>行列の要素 <code>*o pos</code></td><td>pos は解析しますが、描画では使いません（<code>Xymatrix.Entry.ObjectEntry</code>）。</td></tr>
+<tr><td>3</td><td><code>\ar@!</code></td><td>軸を破線にする指定ですが、何も変わりません（<code>DashArrowStem</code> の描画処理が空）。</td></tr>
+<tr><td>4</td><td><code>\xtwocell[…]{x}</code> などの <code>{x}</code></td><td>displacement（<code>maybeDisplace</code>）は、描画では使いません。</td></tr>
+<tr><td>5</td><td>修飾子 <code>h</code></td><td>何もしません（<code>Modifier.Hidden</code>）。</td></tr>
+<tr><td>6</td><td><code>\dir0{…}</code>、<code>\dir1{…}</code></td><td>variant の <code>0</code>・<code>1</code> を区別せず、省略したときと同じになります。</td></tr>
+<tr><td>7</td><td><code>\txt&lt;width&gt;{…}</code></td><td>width は描画では使いません。</td></tr>
+<tr><td>8</td><td>色</td><td>線と数式は既定で黒、枠・かっこ・塗りつぶしはページの文字色で描きます。<code>[red]</code> などの修飾子は前者だけを変えます（<a href="#output">25 章</a>）。</td></tr>
+<tr><td>9</td><td>未定義の名前 <code>[foo]</code></td><td>組み込みでも <code>[=foo]</code> で登録したものでもない名前を修飾子に使うと、描画の途中でエラー（<code>TypeError</code>）になります。</td></tr>
+<tr><td>10</td><td><code>\composite</code></td><td>何も描かないオブジェクト（<code>\dir{}</code> など）を含むと、エラー（<code>TypeError</code>）になります。</td></tr>
+</tbody>
+</table>
+</div>
+
+</main>
+
+<script>
+// 文法ブロック（<script type="text/x-grammar">）を、色付けした <pre> に置き換え、
+// 非終端記号から、その定義へのリンクを張る。
+(function () {
+  function esc(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function span(cls, s) {
+    return '<span class="' + cls + '">' + esc(s) + "</span>";
+  }
+  var NT = /^<[A-Za-z][A-Za-z0-9-]*>/;
+  // 1 行を色付けする。行頭の非終端記号の後に "::=" があれば、定義として印を付ける。
+  function highlightLine(line) {
+    var out = "";
+    var i = 0;
+    var def = /^(<[A-Za-z][A-Za-z0-9-]*>)(\([^)]*\))?\s*::=/.exec(line);
+    while (i < line.length) {
+      var rest = line.slice(i);
+      var m;
+      if ((m = /^--.*$/.exec(rest))) { out += span("cm", m[0]); break; }
+      if ((m = /^⇒.*?(?=\s+--|$)/.exec(rest))) {
+        out += span("op", "⇒") + span("ast", m[0].slice(1));
+        i += m[0].length; continue;
+      }
+      if ((m = NT.exec(rest))) {
+        var cls = "nt" + (def && i === 0 ? " def" : "");
+        out += '<span class="' + cls + '" data-nt="' + esc(m[0]) + '">' + esc(m[0]) + "</span>";
+        i += m[0].length; continue;
+      }
+      if ((m = /^'[^']*'/.exec(rest)) || (m = /^"[^"]*"/.exec(rest))) { out += span("t", m[0]); i += m[0].length; continue; }
+      if ((m = /^\/(?:[^\/\\\n]|\\.)+\//.exec(rest))) {
+        // 正規表現の中の <名前> は、その規則の正規表現を埋め込んだもの。リンクにする。
+        out += '<span class="t">' + esc(m[0]).replace(/&lt;([A-Za-z][A-Za-z0-9-]*)&gt;/g,
+          '<span class="nt" data-nt="&lt;$1&gt;">&lt;$1&gt;</span>') + "</span>";
+        i += m[0].length; continue;
+      }
+      if ((m = /^[A-Za-z][A-Za-z0-9]*:(?![:=])/.exec(rest))) {
+        out += span("lbl", m[0].slice(0, -1)) + ":";
+        i += m[0].length; continue;
+      }
+      if ((m = /^(::=|[|*+?()~ε&!])/.exec(rest))) { out += span("op", m[0]); i += m[0].length; continue; }
+      if ((m = /^[A-Za-z0-9_]+/.exec(rest))) { out += esc(m[0]); i += m[0].length; continue; }
+      out += esc(rest[0]);
+      i += 1;
+    }
+    return out;
+  }
+  // AST の例のブロックは、文法として色付けせず、AST とコメントだけ色を付ける。
+  function highlightAstLine(line) {
+    var m = /^(.*?)(\s+--.*)?$/.exec(line);
+    return span("ast", m[1]) + (m[2] ? span("cm", m[2]) : "");
+  }
+
+  document.querySelectorAll('script[type="text/x-grammar"]').forEach(function (s) {
+    var text = s.textContent.replace(/^\n/, "").replace(/\s+$/, "");
+    var isAst = /^AST\./.test(text);
+    var html = text.split("\n").map(isAst ? highlightAstLine : highlightLine).join("\n");
+    var pre = document.createElement("pre");
+    pre.className = "g";
+    pre.innerHTML = "<code>" + html + "</code>";
+    s.replaceWith(pre);
+  });
+
+  var defs = Object.create(null);  // "toString" などの組み込みの名前と衝突しないように
+  document.querySelectorAll("pre.g .nt.def").forEach(function (el) {
+    var name = el.getAttribute("data-nt");
+    var id = "rule-" + name.replace(/^<|>$/g, "");
+    el.id = id;
+    defs[name] = id;
+  });
+
+  // 文法ブロックの中の参照。定義のない規則は灰色の点線にする。
+  document.querySelectorAll("pre.g .nt:not(.def)").forEach(function (el) {
+    var id = defs[el.getAttribute("data-nt")];
+    if (!id) { el.classList.add("todo"); return; }
+    var a = document.createElement("a");
+    a.href = "#" + id;
+    a.className = el.className + " ref";
+    a.textContent = el.textContent;
+    el.replaceWith(a);
+  });
+
+  // 本文と表の中の参照（見出しと目次は除く）
+  document.querySelectorAll("main p code, main li code, main td code").forEach(function (c) {
+    if (c.closest("a, pre, nav, h1, h2, h3")) return;
+    var id = defs[c.textContent.trim()];
+    if (!id) return;
+    var a = document.createElement("a");
+    a.href = "#" + id;
+    a.className = "ref-code";
+    c.replaceWith(a);
+    a.appendChild(c);
+  });
+})();
+</script>
+</body>
+</html>

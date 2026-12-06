@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XyJax のしくみ</title>
+<style>
+:root {
+  --bg: #fbfbfa;
+  --fg: #1f2328;
+  --muted: #5f6670;
+  --line: #d9dcdf;
+  --panel: #f1f2f3;
+  --accent: #2a5db0;
+  --note-bg: #eef4fc;
+  --note-line: #9bb8e3;
+  --warn-bg: #fdf5e6;
+  --warn-line: #e2b867;
+  --code-bg: #f1f2f3;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17191c;
+    --fg: #e4e6e8;
+    --muted: #a0a7b0;
+    --line: #353a40;
+    --panel: #20242a;
+    --accent: #7fa8ea;
+    --note-bg: #1c2636;
+    --note-line: #3f5f8f;
+    --warn-bg: #2c2518;
+    --warn-line: #8a6a2c;
+    --code-bg: #23272d;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17191c;
+  --fg: #e4e6e8;
+  --muted: #a0a7b0;
+  --line: #353a40;
+  --panel: #20242a;
+  --accent: #7fa8ea;
+  --note-bg: #1c2636;
+  --note-line: #3f5f8f;
+  --warn-bg: #2c2518;
+  --warn-line: #8a6a2c;
+  --code-bg: #23272d;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.75;
+}
+main { max-width: 860px; margin: 0 auto; padding: 40px 16px 80px; }
+h1 { font-size: 1.9rem; line-height: 1.3; margin: 0 0 8px; }
+h2 { font-size: 1.35rem; margin: 56px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+h3 { font-size: 1.1rem; margin: 32px 0 8px; }
+p, ul, ol { margin: 0 0 14px; }
+li { margin: 4px 0; }
+a { color: var(--accent); }
+.lead { color: var(--muted); margin-bottom: 24px; }
+code, pre { font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; font-size: 0.88em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--code-bg); padding: 12px 14px; border-radius: 6px; overflow-x: auto; line-height: 1.55; }
+pre code { background: none; padding: 0; }
+.table-wrap { overflow-x: auto; margin: 0 0 16px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
+th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+th { background: var(--panel); font-weight: 600; white-space: nowrap; }
+td:first-child { white-space: nowrap; }
+.note, .warn { padding: 10px 14px; border-left: 4px solid; border-radius: 4px; margin: 0 0 16px; }
+.note { background: var(--note-bg); border-color: var(--note-line); }
+.warn { background: var(--warn-bg); border-color: var(--warn-line); }
+.note > :last-child, .warn > :last-child { margin-bottom: 0; }
+nav.toc { background: var(--panel); border-radius: 6px; padding: 12px 18px; margin: 0 0 24px; }
+nav.toc ol { margin: 0; padding-left: 1.4em; }
+.diagram {
+  background: var(--panel); border-radius: 6px; padding: 12px; margin: 0 0 16px; overflow-x: auto;
+  /* 本文より広く取り、画面中央に置く */
+  width: min(1380px, calc(100vw - 32px));
+  position: relative; left: 50%; transform: translateX(-50%);
+}
+.diagram .mermaid svg { margin: 0 auto; display: block; }
+.diagram .mermaid { margin: 0 auto; padding: 0; background: none; width: max-content; }
+.pipeline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 16px; font-size: 0.92rem; }
+.pipeline span.box { border: 1px solid var(--line); background: var(--panel); border-radius: 5px; padding: 3px 9px; }
+.pipeline span.arrow { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>XyJax のしくみ</h1>
+<p class="lead">MathJax 4 上で Xy-pic の図式を描く XyJax が、内部でどう動いているかを説明する入門資料です。コードを読み始める前に、全体の流れと主要なクラスの役割をつかむことを目的にしています。</p>
+
+<nav class="toc">
+<ol>
+  <li><a href="#overview">全体像</a></li>
+  <li><a href="#files">ファイルの役割</a></li>
+  <li><a href="#load">読み込み時の処理</a></li>
+  <li><a href="#flow">1 つの数式を描くまで</a></li>
+  <li><a href="#parse">構文解析と AST</a></li>
+  <li><a href="#shape">AST から Shape へ</a></li>
+  <li><a href="#render">Shape の描画（CHTML と SVG）</a></li>
+  <li><a href="#state">状態を持つクラス</a></li>
+  <li><a href="#fp">fp：不変コレクションとパーサーコンビネーター</a></li>
+  <li><a href="#extend">機能を追加するときの道筋</a></li>
+</ol>
+</nav>
+
+<h2 id="overview">1. 全体像</h2>
+<p>XyJax は MathJax の TeX 入力に <code>\xymatrix</code>、<code>\xybox</code>、<code>\begin{xy}…\end{xy}</code>、<code>\newdir</code>、<code>\includegraphics</code> を追加する拡張です。処理は次の 4 段階に分かれています。</p>
+<div class="pipeline">
+  <span class="box">Xy-pic のコード</span><span class="arrow">→ 構文解析 →</span>
+  <span class="box">AST</span><span class="arrow">→ toShape() →</span>
+  <span class="box">Shape</span><span class="arrow">→ draw() →</span>
+  <span class="box">SVG（＋数式部分は CHTML か SVG）</span>
+</div>
+<ul>
+  <li><strong>入力側</strong>（<code>src/input/</code>）は Xy-pic の文法を解析して AST を作るだけで、描画のことは知りません。</li>
+  <li><strong>出力側</strong>（<code>src/output/</code>）は AST に描画用のメソッドを後付けし、MathJax の出力処理の中で Shape を作って描画します。</li>
+  <li>図の線や矢印は、出力形式に関係なく常に SVG で描きます。図の中の数式（ノードやラベル）だけは、ページで使われている出力形式（CHTML か SVG）で MathJax が描きます。</li>
+</ul>
+
+<h3>この資料で使う用語</h3>
+<p><strong>MathJax 側</strong>：MathJax は数式を次の順に処理します。XyJax はこの流れの各段階に処理を差し込みます。</p>
+<div class="pipeline">
+  <span class="box">TeX</span><span class="arrow">→ TeX 入力 →</span>
+  <span class="box">MathML の木</span><span class="arrow">→ 出力 →</span>
+  <span class="box">Wrapper の木</span><span class="arrow">→ computeBBox() →</span>
+  <span class="box">toCHTML() / toSVG()</span>
+</div>
+<div class="table-wrap">
+<table>
+<thead><tr><th>用語</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td>TeX 入力</td><td>TeX のコードを読んで MathML の木を作る部分。コマンドごとの処理を拡張として追加できる。<code>TexParser</code> はその解析器。</td></tr>
+<tr><td>MathML の木</td><td>MathJax 内部での数式の表現。各ノードは <code>MmlNode</code> のオブジェクトで、属性は文字列。</td></tr>
+<tr><td>出力形式</td><td>数式を HTML と CSS で描く CHTML と、SVG で描く SVG の 2 種類。</td></tr>
+<tr><td>Wrapper</td><td>出力の段階で MathML のノード 1 つずつに作られるオブジェクト。ノードの大きさを計算し、DOM 要素を作る。ノードの種類（<code>kind</code>）ごとに Wrapper のクラスが決まる。</td></tr>
+<tr><td>BBox</td><td>Wrapper が計算する大きさ（幅、ベースラインより上の高さ、下の深さ）。<code>computeBBox()</code> で計算する。</td></tr>
+<tr><td>semantic enrichment</td><td>読み上げなどのために、MathJax 4 が MathML に意味情報を付け加える処理。このとき MathML がシリアライズされ、ノードが作り直されることがある。</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>Xy-pic 側</strong>：Xy-pic のコードは、位置を決めてそこにオブジェクトを置く操作の並びです。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>用語</th><th>意味</th><th>例</th></tr></thead>
+<tbody>
+<tr><td><code>&lt;pos&gt;</code>（位置）</td><td>座標の指定と、その位置へのオブジェクトの配置、2 点の接続などの操作</td><td><code>(0,0)*{A}</code></td></tr>
+<tr><td><code>&lt;decor&gt;</code>（装飾）</td><td>位置の後に続く命令の並び</td><td><code>\ar[r]</code></td></tr>
+<tr><td>オブジェクト</td><td>置いたり、2 点を結ぶのに使ったりするもの。数式、線、円、枠など</td><td><code>{A}</code>、<code>\dir{-}</code></td></tr>
+<tr><td>修飾子</td><td>オブジェクトの前に書いて、大きさや形を変える指定</td><td><code>+</code>（余白を広げる）、<code>[F]</code>（枠で囲む）</td></tr>
+</tbody>
+</table>
+</div>
+<p>たとえば <code>\xymatrix{A \ar[r] &amp; B}</code> は、要素 <code>A</code> と <code>B</code> を持つ 1 行 2 列の行列です。要素 <code>A</code> には装飾 <code>\ar[r]</code>（右隣の要素への矢印）が付いています。</p>
+
+<h2 id="files">2. ファイルの役割</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>ファイル</th><th>役割</th></tr></thead>
+<tbody>
+<tr><td><code>components/xypic/xypic.js</code></td><td>MathJax コンポーネントとしての入口。設定モジュールを読み込み、出力用の Wrapper を登録する。<code>preload.js</code> は出力関連の名前空間を事前に用意する。</td></tr>
+<tr><td><code>src/core/XypicConfiguration.js</code></td><td>TeX 拡張の定義。コマンドと環境の登録、カスタム MathML ノードの生成関数、前処理、構文解析を起動する <code>parseXypic()</code>。組み込みの修飾子（<code>o</code>、<code>l</code>、色名など）もここで登録する。</td></tr>
+<tr><td><code>src/core/xypicGlobalContext.js</code></td><td>ページ全体で共有する状態（AST の保管場所、ID カウンター、リポジトリ、長さの換算値など）。</td></tr>
+<tr><td><code>src/input/XyParser.js</code></td><td>Xy-pic の文法。パーサーコンビネーターで書かれ、解析結果として AST を返す。</td></tr>
+<tr><td><code>src/input/XyNodes.js</code></td><td>AST のクラス定義（<code>AST.*</code>）。データを持つだけで、描画処理は持たない。</td></tr>
+<tr><td><code>src/output/AugmentXyNodes.js</code></td><td>AST の各クラスに <code>toShape()</code> などの描画用メソッドを追加する。AST → Shape 変換の本体。</td></tr>
+<tr><td><code>src/output/CHTMLWrappers.js</code><br><code>src/output/SVGWrappers.js</code></td><td>カスタムノードを MathJax の出力形式ごとに描く Wrapper クラス。</td></tr>
+<tr><td><code>src/output/Shapes.js</code></td><td>描画する図形のクラス（<code>Shape.*</code>）。</td></tr>
+<tr><td><code>src/output/Graphics.js</code></td><td>SVG 要素を作るための薄い層（ルートの SVG、平行移動・回転のグループ、色変更のグループ）。</td></tr>
+<tr><td><code>src/output/DrawingContext.js</code></td><td>変換中の「これまでに作った Shape」と「現在の状態（Env）」の組。</td></tr>
+<tr><td><code>src/output/Curves.js</code></td><td>状態 <code>Env</code>、曲線（直線・ベジェ・スプライン）、曲線の区間、直前に引いた曲線 <code>LastCurve</code>。</td></tr>
+<tr><td><code>src/output/Frames.js</code></td><td>位置と広がりを表す <code>Frame.Point</code> / <code>Rect</code> / <code>Ellipse</code>。</td></tr>
+<tr><td><code>src/output/Saving.js</code></td><td>位置・基底・スタックなどを名前で保存した値。</td></tr>
+<tr><td><code>src/output/Repositories.js</code></td><td>ユーザー定義の修飾子と <code>\newdir</code> の登録先。</td></tr>
+<tr><td><code>src/fp/</code></td><td>不変コレクション（<code>List</code>、<code>Option</code> など）とパーサーコンビネーター（<code>Parsers</code>）。</td></tr>
+<tr><td><code>src/util/</code></td><td>メモ化・丸めなどのユーティリティと定数。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="load">3. 読み込み時の処理</h2>
+<p>数式を処理する前、XyJax のスクリプトが読み込まれた時点で次のことが起きます。</p>
+<div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant C as components/xypic/xypic.js
+  participant Cfg as XypicConfiguration.js
+  participant Aug as AugmentXyNodes.js
+  participant W as CHTMLWrappers.js<br/>SVGWrappers.js
+  participant MJ as MathJax
+
+  C->>C: preload.js を import<br/>（出力関連の名前空間を用意）
+  C->>Cfg: import
+  Cfg->>Aug: import（副作用のみ）
+  Aug->>Aug: クラスごとの augment() 呼び出しで<br/>AST に toShape() などを追加
+  Cfg->>MJ: Configuration.create("xypic")<br/>コマンド・環境・ノード・前処理を登録
+  C->>W: import
+  W->>MJ: 読み込み済みの出力形式に<br/>Wrapper を登録
+  C->>MJ: 未読み込みの出力形式は<br/>Loader.ready() 後に登録
+</pre></div>
+<div class="note">
+<p><strong><code>augment()</code> が呼ばれるタイミング</strong>：出力の段階ではありません。<code>XypicConfiguration.js</code> が <code>AugmentXyNodes.js</code> を import した時点（モジュールの初期化時）です。<code>AugmentXyNodes.js</code> には <code>augment(AST.Pos.Coord, {...})</code> のような、AST のクラスごとの呼び出しがファイル全体に並んでいます。これらはモジュールの初期化時にすべて一度ずつ実行されます。</p>
+<p><code>augment(klass, methods)</code> はクラスの <code>prototype</code> にメソッドを直接追加します。そのため、どの数式を処理するときも AST にはすでに <code>toShape()</code> などがそろっています。同名のメソッドがすでにある場合は上書きせず、警告を出します。あるクラスの変換処理を探すときは、<code>augment(AST.Command.Xymatrix</code> のようにクラス名で検索します。</p>
+</div>
+<p>Wrapper の登録先は、状況に応じて 3 つあります。</p>
+<ul>
+  <li><strong>既定の対応表</strong>：出力形式ごとの、ノードの種類から Wrapper のクラスへの対応表です。これから作られる出力処理は、ここから Wrapper のクラスを選びます。</li>
+  <li><strong>作成済みの出力処理</strong>：XyJax より先に出力処理が作られていた場合は、その Wrapper ファクトリにも直接登録します（<code>OutputJaxUtil.js</code>）。</li>
+  <li><strong>後から読み込まれる出力形式</strong>：XyJax の読み込み時に、その出力形式がまだ読み込まれていない場合があります。たとえば、ページの表示後に MathJax のメニューで出力形式を切り替えた場合です。このときは <code>Loader.ready()</code> で読み込みを待ってから登録します。</li>
+</ul>
+
+<h2 id="flow">4. 1 つの数式を描くまで</h2>
+<p><code>\xymatrix{...}</code> を含む数式 1 つについて、MathJax の処理と XyJax の処理がどう連携するかを示します。</p>
+<div class="warn">
+<p>図に出てくる <code>AST.xypic</code> は、名前に AST と付いていますが、実体は MathML の木に入る<strong>MathML ノード</strong>です。Xy-pic の構文木（AST）そのものは MathML の木の外に置かれます（<a href="#parse">5 章</a>）。</p>
+</div>
+<p>処理は、TeX 入力の段階（MathML の木を作る）と、出力の段階（大きさを計算して描く）に分かれます。</p>
+<h3>入力の段階：構文解析して MathML ノードを作る</h3>
+<div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant TeX as MathJax TeX 入力
+  participant Cfg as XypicConfiguration.js
+  participant P as XyParser.js
+  participant G as xypicGlobalContext
+
+  TeX->>Cfg: 前処理<br/>initializeXypicGlobalContext()
+  TeX->>Cfg: \xymatrix を見つけて<br/>xymatrixbox() を呼ぶ
+  Cfg->>P: parseXypic() で<br/>Parsers.parse() を実行
+  loop 波括弧の中の数式ごと
+    P->>TeX: createTextNode() で<br/>TexParser を実行
+    TeX-->>P: 数式の MathML
+  end
+  P-->>Cfg: AST（AST.PosDecor など）
+  Cfg->>G: xypicCommandMap[cmdId] に<br/>AST を保管
+  Cfg-->>TeX: MathML ノード AST.xypic<br/>（子は数式の MathML）
+</pre></div>
+
+<h3>出力の段階：Shape を作って描く</h3>
+<div class="diagram"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  participant Out as MathJax 出力
+  participant W as xypic Wrapper
+  participant G as xypicGlobalContext
+  participant A as AST
+  participant S as Shape
+
+  Out->>W: Wrapper を生成<br/>（子の数式の Wrapper も作られる）
+  W->>G: wrapperOfTextObjectMap に<br/>子の Wrapper を記録
+  Out->>W: computeBBox()（レイアウト計算）
+  W->>G: setupMeasure() で長さの換算値を設定<br/>測定用の仮の SVG を用意
+  W->>G: node.cmd で AST を取り出す
+  W->>A: toShape(DrawingContext)
+  A->>S: Shape を生成して合成
+  S->>W: 数式の大きさは<br/>子の Wrapper の getBBox() で測る
+  A-->>W: できあがった Shape<br/>（Wrapper に保持）
+  W->>S: getBoundingBox() で<br/>図全体の大きさを求める
+  Out->>W: toCHTML() または toSVG()
+  W->>S: shape.draw(svg)
+  S->>W: 線・矢じりは SVG 要素<br/>数式は子の Wrapper で描く
+  W-->>Out: 大きさと位置を確定した要素
+</pre></div>
+<p>ポイントは 3 つです。</p>
+<ol>
+  <li><strong>AST は MathML の木の外に置く。</strong>
+    <ul>
+      <li>MathML ノード <code>AST.xypic</code> には AST の ID（属性 <code>data-cmd-id</code>）だけを持たせます。AST そのものは <code>xypicGlobalContext.xypicCommandMap</code> に保管します。</li>
+      <li>MathML の属性は文字列だけなので、semantic enrichment などでノードが作り直されても、ID が残っていれば AST を取り出せます。ID のカウンターをページ内でリセットしないのもこのためです。</li>
+    </ul>
+  </li>
+  <li><strong>図の中の数式は、普通の MathML として子ノードに置く。</strong>
+    <ul>
+      <li>ノードやラベルの数式は、解析中に MathJax の <code>TexParser</code> でその場で MathML にし、<code>AST.xypic</code> の子ノードにします。</li>
+      <li>MathJax が普通の数式と同じように子の Wrapper を作るので、数式の描画と大きさの計算を MathJax に任せられます。</li>
+      <li>AST の側（<code>AST.ObjectBox.Text</code>）は数式の MathML を参照するだけです。描くときは、次の 3 段で子の Wrapper にたどり着きます。
+        <ol>
+          <li><code>AST.xypic</code> のコンストラクタが、各数式の MathML に ID（<code>xypicTextObjectId</code>）を付ける。</li>
+          <li>Wrapper のコンストラクタが、ID → 子の Wrapper の対応を <code>wrapperOfTextObjectMap</code> に記録する。</li>
+          <li>描画時に <code>getChildWrapper()</code> が、MathML の ID から子の Wrapper を引く。</li>
+        </ol>
+      </li>
+    </ul>
+  </li>
+  <li><strong>Shape はレイアウト計算の段階で作る。</strong>
+    <ul>
+      <li>MathJax 4 は描画の前に、式全体の BBox を計算します。そこで <code>computeBBox()</code> の中で AST → Shape の変換を行い、できた Shape を Wrapper に保持します。</li>
+      <li>描画（<code>toCHTML()</code> / <code>toSVG()</code>）では、保持した Shape を使います。Shape がまだ無い場合は、描画の中で作ります。</li>
+    </ul>
+  </li>
+</ol>
+<p>MathML ノードに付く ID は 2 種類あります。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>属性</th><th>指すもの</th><th>対応表</th></tr></thead>
+<tbody>
+<tr><td><code>data-cmd-id</code></td><td>この図の AST（1 つ）</td><td><code>xypicCommandMap</code>（ID → AST）</td></tr>
+<tr><td><code>data-text-mml-ids</code></td><td>図の中の数式（子ノードと同じ順の、ID の JSON 配列）</td><td><code>wrapperOfTextObjectMap</code>（ID → 子の Wrapper）</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="parse">5. 構文解析と AST</h2>
+<h3>構文解析の起動</h3>
+<p>MathJax の TeX パーサーが <code>\xymatrix</code> などのコマンドを見つけると、<code>XypicConfiguration.js</code> に登録した <code>XypicMethods</code> の関数が呼ばれ、<code>parseXypic()</code> に処理が移ります。</p>
+<ul>
+  <li>MathJax が読んでいる文字列の現在位置（<code>texParser.i</code>）から <code>StringReader</code> を作り、<code>XyParser</code> の文法で解析します。解析後は読み終えた位置まで <code>texParser.i</code> を進め、続きを MathJax に返します。</li>
+  <li>解析に失敗したときは、最も先まで進んだ失敗の位置を使って <code>SyntaxError</code> を投げます。</li>
+  <li>文法には後戻り（バックトラック）があるため、採用されなかった候補の解析中にも数式の MathML が作られることがあります。<code>collectUsedTextMmls()</code> で、最終的な AST から参照されている MathML だけを子ノードに残します。</li>
+  <li>候補の途中で TeX として不完全な文字列（たとえば <code>\frac{a}</code>）を MathJax に渡すと MathJax がエラーを出します。<code>XyParser.js</code> の <code>tentative()</code> は、このエラーをその候補の失敗として扱い、別の候補を試せるようにします。</li>
+</ul>
+
+<h3>AST の 2 つの層</h3>
+<p><code>XyNodes.js</code> の <code>AST</code> には性質の違う 2 種類のクラスがあります。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>層</th><th>クラス</th><th>説明</th></tr></thead>
+<tbody>
+<tr><td>MathML ノード</td><td><code>AST.xypic</code><br><code>AST.xypic.newdir</code><br><code>AST.xypic.includegraphics</code></td><td>MathJax の <code>AbstractMmlNode</code> を継承した、MathML の木に入るノード。<code>cmd</code> で AST を、<code>childNodes</code> で数式の MathML を返す。</td></tr>
+<tr><td>Xy-pic の構文木</td><td><code>AST.PosDecor</code>、<code>AST.Pos.*</code>、<code>AST.Coord.*</code>、<code>AST.Vector.*</code>、<code>AST.Object</code>、<code>AST.ObjectBox.*</code>、<code>AST.Modifier.*</code>、<code>AST.Decor</code>、<code>AST.Command.*</code>（<code>Ar</code>、<code>Path</code>、<code>Xymatrix</code>、<code>Twocell</code> など）</td><td>普通の JavaScript オブジェクト。Xy-pic の文法の要素（位置 <code>&lt;pos&gt;</code>、装飾 <code>&lt;decor&gt;</code>、オブジェクト、修飾子など）にほぼ 1 対 1 で対応する。子の並びは <code>fp/List</code>。</td></tr>
+</tbody>
+</table>
+</div>
+<p>例として、<code>\xymatrix{...}</code> は「現在位置に、行列のコマンドを 1 つ持つ装飾を置く」という形の AST になります。</p>
+<pre><code>AST.PosDecor(
+  AST.Pos.Coord(AST.Coord.C, []),
+  AST.Decor([ AST.Command.Xymatrix(setup, rows) ])
+)</code></pre>
+
+<h2 id="shape">6. AST から Shape へ</h2>
+<h3>変換の進み方</h3>
+<p>変換は AST の根（<code>AST.PosDecor</code>）の <code>toShape(context)</code> から始まり、各ノードが子ノードのメソッドを呼ぶ形で再帰的に進みます。<code>context</code> は <code>DrawingContext</code> で、次の 2 つを持ちます。</p>
+<ul>
+  <li><code>env</code>：現在位置、座標の基底、角度、直前の曲線などの状態（<a href="#state">8 章</a>）。</li>
+  <li><code>shape</code>：これまでに作った Shape。<code>appendShapeToFront()</code> で前面に、<code>appendShapeToBack()</code> で背面に図形を追加する。</li>
+</ul>
+<p>ノードの種類によって呼ばれるメソッドが変わります。たとえば位置は <code>position()</code>、ベクトルは <code>xy()</code>、オブジェクトは置くとき <code>toDropShape()</code>、2 点を結ぶとき <code>toConnectShape()</code>、修飾子は <code>preprocess()</code> と <code>modifyShape()</code> を持ちます。</p>
+<p>入れ子の図（<code>\xybox</code>、行列の各要素、修飾子の処理など）は、<code>env.duplicate()</code> で状態を複製し、新しい <code>DrawingContext</code> で変換してから、結果の Shape を親に合成します。こうすると内側の処理が外側の状態を壊しません。</p>
+
+<h3>Shape の種類</h3>
+<p>Shape は「描ける図形」を表す値で、共通して次のメソッドを持ちます。</p>
+<ul>
+  <li><code>draw(svg)</code>：SVG に描く。</li>
+  <li><code>getBoundingBox()</code>：外接矩形（<code>Frame.Rect</code>）を返す。何もない場合は <code>undefined</code>。多くの Shape でメモ化されている。</li>
+  <li><code>isNone</code>：空の図形かどうか。</li>
+</ul>
+<div class="table-wrap">
+<table>
+<thead><tr><th>分類</th><th>主なクラス</th></tr></thead>
+<tbody>
+<tr><td>組み合わせ</td><td><code>CompositeShape(前面, 背面)</code>、<code>TranslateShape</code>（平行移動）、<code>ChangeColorShape</code>（色の変更）、<code>NoneShape</code>（空。<code>Shape.none</code>）、<code>InvisibleBoxShape</code>（大きさだけを持つ）</td></tr>
+<tr><td>線と曲線</td><td><code>LineShape</code>、<code>CurveShape</code>、<code>CircleSegmentShape</code>、<code>FullCircleShape</code></td></tr>
+<tr><td>枠</td><td><code>RectangleShape</code>、<code>EllipseShape</code>、<code>BoxShadeShape</code>、<code>LeftBrace</code>、<code>LeftParenthesis</code></td></tr>
+<tr><td>矢じり</td><td><code>ArrowheadShape</code> の派生クラス（<code>GTArrowheadShape</code> など多数）</td></tr>
+<tr><td>中身</td><td><code>TextShape</code>（図の中の数式）、<code>ImageShape</code>（画像）</td></tr>
+</tbody>
+</table>
+</div>
+<p>Shape は木の形に組み合わされます。<code>CompositeShape</code> は背面を先に、前面を後に描くので、図形の重なり順は木の構造だけで決まります。</p>
+
+<h3>AST を直接描かずに Shape を経由する理由</h3>
+<p>図形の前後関係や配置が、その図形を作った時点では決まらないことがあるためです。いったん Shape として組み立ててから描くことで、「作る順番」と「描く順番・置く場所」を切り離せます。コードには次のような例があります。</p>
+<ul>
+  <li><strong>塗りつぶした枠（修飾子 <code>[F*]</code> など）</strong>：枠の大きさは中身のオブジェクトの大きさで決まるので、オブジェクトを先に変換します。しかし枠はオブジェクトの<em>後ろ</em>に描く必要があります。そこで <code>new Shape.CompositeShape(objectShape, frameShape)</code> として、後から作った枠を背面に置きます。</li>
+  <li><strong>行列（<code>\xymatrix</code>）</strong>：各要素はまず原点で変換し、その大きさから行の高さと列の幅を決めます。位置が決まってから、各要素の Shape を <code>TranslateShape</code> で移動し、矢印などの装飾を変換します。</li>
+  <li><strong>大きさだけ先に知りたい場合</strong>：MathJax は描画の前に図の大きさを求めます。Shape があれば、描かずに <code>getBoundingBox()</code> だけで大きさがわかります。</li>
+</ul>
+
+<h2 id="render">7. Shape の描画（CHTML と SVG）</h2>
+<h3>Wrapper の仕事</h3>
+<p><code>CHTMLWrappers.js</code> と <code>SVGWrappers.js</code> は、それぞれ MathJax の <code>ChtmlWrapper</code> / <code>SvgWrapper</code> を継承したクラスを作ります。3 つのカスタムノードに対応して、Wrapper も 3 種類あります。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Wrapper</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><code>CHTMLxypic</code> / <code>SVGxypic</code></td><td>図式本体。<code>computeBBox()</code> で Shape を作って大きさを求め、<code>toCHTML()</code> / <code>toSVG()</code> で描く。</td></tr>
+<tr><td><code>…newdir</code></td><td>何も描かない。<code>\newdir</code> の定義を <code>DirRepository</code> に登録する。式全体の大きさが描画前に計算されるため、それを使う図より先に登録されるよう、コンストラクタの時点で登録する。</td></tr>
+<tr><td><code>…includegraphics</code></td><td>画像を置く。<code>width</code> と <code>height</code> の指定が必須。</td></tr>
+</tbody>
+</table>
+</div>
+<p>AST → Shape の変換と描画の前に、<code>setupMeasure()</code> が <code>xypicGlobalContext.measure</code> を設定します。設定する値は、<code>1em</code> の大きさ、線の太さ、既定の余白などです。変換と描画で使う長さは、すべてこの値で em に換算されます。</p>
+
+<h3>図形と数式の描き分け</h3>
+<p>Shape の <code>draw(svg)</code> は、<code>Graphics.js</code> を通して SVG 要素を作ります。要素は MathJax の DOM アダプター経由で作るので、ブラウザでも Node（liteDOM）でも同じように動きます。<code>TextShape</code> だけは Wrapper の <code>drawTextObject()</code> に処理を任せ、子の数式の Wrapper に描かせます。ここで CHTML と SVG の違いが出ます。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>CHTML</th><th>SVG</th></tr></thead>
+<tbody>
+<tr><td>線・矢印</td><td><code>&lt;mjx-xypic&gt;</code> の中の <code>&lt;svg&gt;</code></td><td>数式の SVG の中の <code>&lt;svg&gt;</code></td></tr>
+<tr><td>図の中の数式</td><td>HTML 要素 <code>&lt;mjx-xypic-object&gt;</code> を絶対位置（<code>left</code> / <code>top</code>）で SVG の上に重ねる</td><td><code>&lt;g&gt;</code> を作り、<code>place()</code> で同じ SVG の中に配置する</td></tr>
+<tr><td>縦位置</td><td><code>vertical-align</code> で数式の軸に合わせる</td><td><code>transform</code> で数式の軸に合わせる</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>数式の大きさの測り方</h3>
+<p><code>TextShape.getBoundingBox()</code> は、<code>drawTextObject()</code> を「測るだけ」のモード（<code>test = true</code>）で呼びます。このモードでは DOM に何も追加せず、子の Wrapper の <code>getBBox()</code> から大きさを計算します。測るときに使う一時的な SVG は <code>xypicGlobalContext.svgForTestLayout</code> に置かれます。</p>
+
+<h2 id="state">8. 状態を持つクラス</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>クラス</th><th>持っているもの</th></tr></thead>
+<tbody>
+<tr><td><code>Env</code>（<code>Curves.js</code>）</td><td>変換中の状態。直前の位置 <code>p</code> と現在の位置 <code>c</code>（どちらも <code>Frame</code>）、座標の原点と基底、位置のスタック、名前で保存した値、角度、直前の曲線 <code>lastCurve</code>、余白などの設定、行列の設定。<code>duplicate()</code> で複製、<code>saveState()</code> / <code>restoreState()</code> で退避と復元ができる。</td></tr>
+<tr><td><code>DrawingContext</code></td><td><code>Env</code> と、作成中の Shape の組。</td></tr>
+<tr><td><code>Frame.*</code>（<code>Frames.js</code>）</td><td>位置と広がり。<code>Point</code>、<code>Rect</code>、<code>Ellipse</code>。縁の点の計算（矢印をオブジェクトの縁で止めるため）などを持つ。</td></tr>
+<tr><td><code>Curve.*</code>、<code>CurveSegment.*</code>、<code>LastCurve.*</code></td><td>オブジェクトを結ぶ線の幾何。直線、2 次・3 次ベジェ、B スプラインなど。<code>LastCurve</code> は直前に引いた曲線を覚えておき、後に続くラベルや矢じりの位置決めに使う。</td></tr>
+<tr><td><code>Saving.*</code></td><td>Xy-pic の保存機能で名前を付けて保存した位置・マクロ・基底・スタック。</td></tr>
+<tr><td><code>ModifierRepository</code>、<code>DirRepository</code></td><td>組み込みとユーザー定義の修飾子、<code>\newdir</code> で定義した方向。</td></tr>
+<tr><td><code>xypicGlobalContext</code></td><td>ページ全体で共有する唯一のオブジェクト。<br>
+<strong>最初から宣言されている項目</strong>：上の 2 つのリポジトリ、AST の保管場所 <code>xypicCommandMap</code> と 2 つの ID カウンター、ID → 子の Wrapper の対応表 <code>wrapperOfTextObjectMap</code>（数式ごとの前処理で空に戻す）。<br>
+<strong>Wrapper が実行中に設定する項目</strong>：長さの換算値 <code>measure</code>、測定用の仮の SVG <code>svgForTestLayout</code>、デバッグ用の <code>svgForDebug</code>。<code>svgForTestLayout</code> と <code>svgForDebug</code> は、処理が終わると元の値に戻す。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="fp">9. fp：不変コレクションとパーサーコンビネーター</h2>
+<p><code>src/fp/</code> は Scala の標準ライブラリを手本にした小さなライブラリです。</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>モジュール</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td><code>List.js</code></td><td>不変の連結リスト（空の <code>List.empty</code> と要素を持つ <code>Cons</code>）。<code>prepend</code>、<code>append</code>、<code>map</code>、<code>foldLeft</code>、<code>foreach</code> など。操作は新しいリストを返す。</td></tr>
+<tr><td><code>Option.js</code></td><td>値があるかもしれないことを表す <code>Option.Some</code> と <code>Option.empty</code>。</td></tr>
+<tr><td><code>Pair.js</code>、<code>Range.js</code></td><td>2 つ組と、区間とその差の計算。</td></tr>
+<tr><td><code>Match.js</code></td><td>クラスごとに処理を分けるパターンマッチ（<code>Matcher.Case().match()</code>）。</td></tr>
+<tr><td><code>Parsers.js</code></td><td>パーサーコンビネーター。<code>literal</code>、<code>regex</code>、<code>seq</code>、<code>or</code>、<code>rep</code>、<code>opt</code> などの小さなパーサーを組み合わせて文法を書き、<code>to()</code> で結果を AST に変換する。結果は <code>Success</code>、または失敗を表す <code>NoSuccess</code>（後戻りして別の候補を試せる <code>Failure</code> と、後戻りしない <code>ParseError</code>）。入力 <code>StringReader</code> は解析中の文脈（数式の MathML を作る関数など）を持ち運ぶ。</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>XyParser.js</code> の文法規則は <code>memo()</code> で包まれています。各規則のパーサーは最初に使われたときに一度だけ作られ、再帰的な規則も遅延評価で組み立てられます。</p>
+<div class="note">
+<p><strong>不変性の方針</strong>：AST、Shape、<code>Frame</code>、<code>List</code>、<code>Option</code> は、原則として作った後に変更しない値として扱います。共有しても壊れないので、バグが起きにくくなります。例外は変換中の状態を運ぶ <code>Env</code> と <code>DrawingContext</code> で、こちらは意図的に書き換えます。その代わり、入れ子の処理では <code>duplicate()</code> した複製を使い、影響が外に漏れないようにしています。</p>
+</div>
+
+<h2 id="extend">10. 機能を追加するときの道筋</h2>
+<p>新しい構文を追加する場合、変更は次の順番で各層に入ります。</p>
+<ol>
+  <li><code>src/input/XyNodes.js</code>：AST のクラスを追加する（データを持つだけ）。</li>
+  <li><code>src/input/XyParser.js</code>：文法規則を追加し、<code>to()</code> で 1 のクラスの AST を作る。</li>
+  <li><code>src/output/AugmentXyNodes.js</code>：<code>augment()</code> でそのクラスに <code>toShape()</code> などを追加する。</li>
+  <li>必要なら <code>src/output/Shapes.js</code> に新しい Shape を追加する。</li>
+</ol>
+<p>新しい TeX コマンドそのものを追加する場合は、<code>XypicConfiguration.js</code> の <code>CommandMap</code> / <code>EnvironmentMap</code> にも登録します。</p>
+<p>動作の確認は次のコマンドで行います。</p>
+<ul>
+  <li><code>pnpm test</code> は、<code>test/test-xyjax-v4.html</code> のすべての数式を Node 上の MathJax で描画し、エラーを報告します。CHTML と SVG の両方で試します。</li>
+  <li>テストは <code>src/</code> ではなく、ビルドした <code>build/xypic.js</code> を使います。<code>src/</code> を変更したら、テストの前に必ず <code>pnpm build</code> を実行してください。</li>
+</ul>
+<pre><code>pnpm build
+pnpm test</code></pre>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+(function () {
+  var forced = document.documentElement.getAttribute("data-theme");
+  var dark = forced ? forced === "dark"
+    : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  if (window.mermaid) {
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: dark ? "dark" : "default",
+      sequence: { mirrorActors: false, useMaxWidth: false, actorMargin: 24 },
+      fontFamily: '"Hiragino Sans", "Noto Sans JP", system-ui, sans-serif'
+    });
+  }
+})();
+</script>
+</body>
+</html>

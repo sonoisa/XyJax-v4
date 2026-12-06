@@ -9,12 +9,14 @@
     "url": "https://github.com/sonoisa/XyJax-v4/"
   },
   "main": "build/xypic.js",
+  "packageManager": "pnpm@12.26.0",
   "scripts": {
     "build": "cd components/xypic && node ../../node_modules/@mathjax/src/components/bin/pack",
     "test": "node test/node-test.cjs chtml && node test/node-test.cjs svg",
     "clean": "rm -f ./build/*.js ./build/*.txt"
   },
   "devDependencies": {
+    "@mathjax/mathjax-newcm-font": "4.1.3",
     "@mathjax/src": "4.1.3",
     "terser-webpack-plugin": "^5.3.14",
     "webpack": "^5.101.0",

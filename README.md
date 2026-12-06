@@ -79,9 +79,9 @@ This software is under development.
 ```
 $ git clone https://github.com/sonoisa/XyJax-v4 XyJax-v4
 $ cd XyJax-v4
-$ npm install
-$ npm run clean
-$ npm run build
+$ pnpm install
+$ pnpm run clean
+$ pnpm run build
 ```
 
 The build configuration is in components/xypic/config.json
@@ -90,7 +90,7 @@ The build configuration is in components/xypic/config.json
 
 ### How to test
 ```
-$ npm test
+$ pnpm test
 ```
 
 This renders all diagrams in test/test-xyjax-v4.html with build/xypic.js

@@ -2,6 +2,10 @@
  -- Xy-pic extension for **MathJax version 4** --
 
 ----
+
+> [!NOTE]
+> If you want to use **TikZ for MathJax**, please use **TikZJax-v4**: https://github.com/sonoisa/TikZJax-v4 .
+
 XyJax is an almost Xy-pic compatible extension for **MathJax version 4**.
 
 This extension enables you to draw various graphs and diagrams.
